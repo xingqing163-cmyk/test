@@ -928,22 +928,35 @@ function findMonths() {
   return out;
 }
 // Claude の答えは外から来たデータとして扱い、形を確かめてから使う
-function cleanFound(x, month) {
-  if (!x || typeof x !== "object") return null;
-  const code = YC.normalizeCode(x.code);
-  if (!/^[0-9][0-9A-Z]{3}$/.test(code)) return null;
+function cleanFound(x, month) { return checkFound(x, month).f; }
+function monthsOf(v) {
+  const list = Array.isArray(v) ? v : v != null ? [v] : [];
+  const out = [];
+  for (const one of list) {
+    const s = YC.nfkc(one);
+    const nums = s.includes("月") ? [...s.matchAll(/(\d{1,2})\s*月/g)].map((a) => Number(a[1])) : (s.match(/\d{1,2}/g) || []).map(Number);
+    for (const n of nums) if (n >= 1 && n <= 12 && !out.includes(n)) out.push(n);
+  }
+  return out.sort((a, b) => a - b);
+}
+function checkFound(x, month) {
+  if (!x || typeof x !== "object") return { f: null, why: "形が読めない" };
+  const codeText = YC.nfkc(x.code != null ? x.code : x["証券コード"] != null ? x["証券コード"] : x["コード"]).toUpperCase();
+  const mc = codeText.match(/(?:^|[^0-9A-Z])([0-9][0-9A-Z]{3})(?=$|[^0-9A-Z])/);
+  if (!mc) return { f: null, why: "証券コードが読めない" };
+  const code = mc[1];
   const num = (v) => { if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? v : null; try { const n = YC.toNumber(v); return n != null && n >= 0 ? n : null; } catch (e) { return null; } };
   const str = (v, n) => YC.nfkc(v).slice(0, n);
-  let months = Array.isArray(x.record_months) ? [...new Set(x.record_months.map((v) => Math.trunc(Number(v))).filter((v) => v >= 1 && v <= 12))].sort((a, b) => a - b) : [];
+  let months = monthsOf(x.record_months != null ? x.record_months : x.record_month);
   if (!months.length) months = [month];
-  if (!months.includes(month)) return null;
+  if (!months.includes(month)) return { f: null, why: `${month}月権利ではない` };
   let day = YC.nfkc(x.record_day == null ? "末" : x.record_day).replace(/日$/, "");
   if (/^\d+$/.test(day) && Number(day) >= 1 && Number(day) <= 31) day = String(Number(day)); else day = "末";
   const bv = num(x.benefit_value), src = String(x.source || "").trim();
-  return { code, name: str(x.name, 60) || code, record_months: months, record_day: day, shares: Math.trunc(num(x.shares) || 0) || 100,
+  return { f: { code, name: str(x.name, 60) || code, record_months: months, record_day: day, shares: Math.trunc(num(x.shares) || 0) || 100,
     benefit: str(x.benefit, 100), benefit_value: bv == null ? null : Math.trunc(bv), long_term: str(x.long_term, 80),
     price: num(x.price) || null, dividend: num(x.dividend) || 0, note: str(x.note, 80),
-    source: /^https:\/\/[^\s"'<>]+$/.test(src) ? src.slice(0, 500) : "" };
+    source: /^https:\/\/[^\s"'<>]+$/.test(src) ? src.slice(0, 500) : "" } };
 }
 function itemFromFound(f) {
   return { code: f.code, name: f.name, record_months: f.record_months.slice(), record_day: f.record_day, shares: f.shares, price: f.price,
@@ -965,12 +978,13 @@ function estimateFound(f) {
 }
 function findPrompt(y, m, kind, skip) {
   return `日本株の株主優待について、ネットで最新の情報を確認してから答えてください。
-${y}年${m}月に権利確定日（権利日）がある株主優待銘柄の中から、${FIND_KINDS[kind] || FIND_KINDS.popular}を最大12件選んでください。
+${y}年${m}月に権利確定日（権利日）がある株主優待銘柄の中から、${FIND_KINDS[kind] || FIND_KINDS.popular}を10〜12件挙げてください。
 
 守ること:
+- 少なくとも10件は挙げる。1件ずつ深く調べすぎず、会社のIRページや株主優待の情報サイトで手早く確認する。
 - 優待の廃止・休止・内容変更（改悪）が発表されている銘柄は外す。
-- 会社の公式IRページなど信頼できるページで確認し、そのURLを source に入れる。
-- わからない値は null にし、推測で埋めない。${skip.length ? `\n- 次の証券コードはすでに一覧にあるので外す: ${skip.join(", ")}` : ""}
+- 見たページのURLを source に入れる。
+- 確認しきれない値は null にする（その銘柄自体は一覧に入れてよい）。推測で数字を埋めない。${skip.length ? `\n- 次の証券コードはすでに一覧にあるので外す: ${skip.join(", ")}` : ""}
 
 返事は次の形のJSON配列だけにしてください（前後の説明は不要）:
 [{"code":"証券コード4桁","name":"会社名","record_months":[権利確定月の数字。年2回なら両方],"record_day":"末 または 日付の数字","shares":優待をもらえる最低株数,"benefit":"その株数でもらえる優待の内容","benefit_value":優待の金額換算（円の数字）,"long_term":"長期保有の条件（なければ空文字）","price":最近の株価（円の数字・だいたい）,"dividend":その権利月の1株あたり配当予想（円の数字）,"source":"確認したページのURL","note":"クロスするときの注意（20字くらい。なければ空文字）"}]`;
@@ -1008,12 +1022,23 @@ async function runFind(more) {
     const opts = { signal: F.ctl.signal, onText: ({ text }) => { found = (text.match(/"code"/g) || []).length; } };
     if (S.sampleSearch) opts.webSearch = true;
     const data = await S.sample.json(findPrompt(y, m, kind, skip), opts);
-    const arr = Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : [];
-    const rows = [];
-    for (const x of arr) { const f = cleanFound(x, m); if (f && !rows.some((r) => r.code === f.code)) rows.push(f); }
-    const ex = new Set(D().settings.exclude_codes), shown = (list) => list.filter((f) => !ex.has(f.code)).length;
-    if (more && same) { const add = rows.filter((f) => !F.rows.some((r) => r.code === f.code)); F.rows = F.rows.concat(add); findStatus(`${shown(add)}件追加しました。`); }
-    else { F.rows = rows; F.sel.clear(); findStatus(shown(rows) ? `${shown(rows)}件見つかりました。チェックして登録してください。` : "条件に合う銘柄が見つかりませんでした。探し方を変えてみてください。"); }
+    const arr = Array.isArray(data) ? data : data && typeof data === "object" ? (Object.values(data).find(Array.isArray) || (data.code != null ? [data] : [])) : [];
+    const rows = [], why = {};
+    const drop = (k) => { why[k] = (why[k] || 0) + 1; };
+    for (const x of arr) {
+      const r = checkFound(x, m);
+      if (!r.f) drop(r.why);
+      else if (rows.some((q) => q.code === r.f.code) || (more && same && F.rows.some((q) => q.code === r.f.code))) drop("重複");
+      else rows.push(r.f);
+    }
+    const ex = new Set(D().settings.exclude_codes), shown = rows.filter((f) => !ex.has(f.code)).length;
+    if (rows.length > shown) why["売買しない銘柄"] = rows.length - shown;
+    const dropped = Object.entries(why).map(([k, v]) => `${k} ${v}件`).join("・");
+    const head = `Claude の答え ${arr.length}件のうち ${shown}件を${more && same ? "追加" : "表示"}しました。${dropped ? `（表示しなかったもの: ${dropped}）` : ""}`;
+    if (more && same) F.rows = F.rows.concat(rows);
+    else { F.rows = rows; F.sel.clear(); }
+    const total = F.rows.filter((f) => !ex.has(f.code)).length;
+    findStatus(head + (!total ? " 探し方や権利月を変えてみてください。" : total < 6 ? " 少ないときは「さらに探す」で追加できます。" : " チェックして登録してください。"));
     Object.assign(F, { y, m, kind, at: Date.now(), web: !!S.sampleSearch });
     saveFind();
   } catch (e) {
