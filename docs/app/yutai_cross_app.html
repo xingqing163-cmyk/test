@@ -1,0 +1,983 @@
+<title>優待クロス帳</title>
+<meta name="claude:search" content="株主優待クロス取引（つなぎ売り）を計画して記録する管理ツール。優待銘柄を登録すると、いつ・どの証券会社でクロスし、いつ現渡しするかの目安と見込み利益を計算し、建てた建玉、受け取った優待、確定申告用の集計まで管理できる。青い帯の見出しの下に、今日・候補・銘柄・建玉・カレンダー・申告・設定のタブが並ぶ家計簿のような画面。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Shippori+Mincho:wght@600;700&family=Spectral:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--muted:light-dark(#5a5f6e,#a4a8b9);
+--line:light-dark(#e2e4eb,#272a3c);--soft:light-dark(#f4f5f9,#151727);--accent:light-dark(#1d2bd8,#8f98ff);
+--on-accent:light-dark(#ffffff,#0d0e18);--band:light-dark(#1d2bd8,#151b78);--band-ink:#ffffff;--band-muted:light-dark(#c9cdfb,#b9bdf0);
+--warn:light-dark(#b42318,#ff8f85);--warn-soft:light-dark(#fdeceb,#2a1518);--chip:light-dark(#e9ebfb,#1d2150);
+--serif:"Spectral","Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+--sans:"Inter","Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);background:var(--band);z-index:30}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+header.top{background:var(--band);color:var(--band-ink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:22px}
+header h1{font:600 clamp(32px,6vw,46px)/1.05 var(--serif);margin:0;letter-spacing:.01em}
+header .date{margin:6px 0 0;color:var(--band-muted);font-size:15px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.fig{border-top:1px solid rgba(255,255,255,.35);padding-top:8px}
+.fig b{display:block;font:600 clamp(22px,4vw,30px)/1.15 var(--sans);font-variant-numeric:tabular-nums}
+.fig span{font-size:13px;color:var(--band-muted)}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .row{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.tabs a{flex:none;display:inline-flex;align-items:center;min-height:48px;padding:0 14px;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
+nav.tabs a[aria-current=page]{color:var(--accent);border-bottom-color:var(--accent)}
+main{padding-block:24px 64px}
+h2{font:600 clamp(24px,4vw,30px)/1.15 var(--serif);margin:0 0 6px}
+h3{font-size:17px;margin:0 0 8px}
+.lead{color:var(--muted);margin:0 0 18px;max-width:70ch}
+.muted{color:var(--muted)}.small{font-size:13px}.num{font-variant-numeric:tabular-nums}
+section[hidden]{display:none}
+.banner{border:1px solid var(--accent);background:var(--chip);border-radius:10px;padding:12px 14px;margin-bottom:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.banner.warn{border-color:var(--warn);background:var(--warn-soft)}
+.banner p{margin:0;flex:1 1 260px}
+button,.btn{font:500 15px/1 var(--sans);min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button.ghost{border-color:transparent;background:transparent;color:var(--accent);padding:0 8px}
+button.danger{color:var(--warn);border-color:var(--warn)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.panel.soft{background:var(--soft);border-color:transparent}
+.daybox h3 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.act:first-of-type{border-top:0}
+.kind{font-size:12px;font-weight:700;padding:4px 8px;border-radius:999px;background:var(--chip);color:var(--accent);white-space:nowrap;align-self:start}
+.kind.k-last{background:var(--warn-soft);color:var(--warn)}
+.kind.k-gen{background:var(--accent);color:var(--on-accent)}
+.act .who{font-weight:700}
+.act p{margin:2px 0 6px;font-size:14px}
+.act .btns{grid-column:2}
+.slot{margin-top:22px}
+.slot>h3{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font:600 20px/1.3 var(--serif);margin:0 0 10px}
+.slot>h3 small{font:500 14px/1.4 var(--sans);color:var(--muted)}
+.op{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.op>.hd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.op>.hd strong{font-size:17px}
+.op .why{margin:6px 0 4px;font-size:14px;color:var(--muted)}
+ol.steps{list-style:none;padding:0;margin:8px 0 10px;counter-reset:st}
+ol.steps li{counter-increment:st;display:grid;grid-template-columns:28px 22px minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px 0;border-top:1px dashed var(--line)}
+ol.steps li::before{content:counter(st);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--on-accent);font:600 13px/1 var(--sans)}
+ol.steps li input{margin-top:2px}
+ol.steps li.done{color:var(--muted)}ol.steps li.done b{text-decoration:line-through}
+ol.steps b{display:block}
+.fields{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 12px;margin:6px 0 0;font-size:14px;background:var(--soft);border-radius:8px;padding:8px 10px}
+.fields dt{color:var(--muted)}.fields dd{margin:0;font-weight:600}
+ul.sched{list-style:none;padding:0;margin:0}
+ul.sched li{display:grid;grid-template-columns:8.5em auto minmax(0,1fr);gap:4px 12px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
+@media(max-width:600px){ul.sched li{grid-template-columns:minmax(0,1fr)}}
+.empty{padding:28px 18px;text-align:center;color:var(--muted)}
+.empty strong{display:block;color:var(--ink);font:600 20px/1.3 var(--serif);margin-bottom:6px}
+.cards{display:grid;gap:12px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card .head{display:flex;gap:12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.card .title{font-weight:700;font-size:17px}
+.card .profit{font:600 24px/1 var(--sans);color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .profit small{font-size:13px;color:var(--muted);font-weight:500;margin-left:2px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 4px;font-size:14px}
+.meta span{white-space:nowrap}.meta em{font-style:normal;color:var(--muted);margin-right:4px}
+.tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.detail{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:14px}
+.detail ol{padding-left:1.3em;margin:6px 0}
+.scrollx{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain li{padding:8px 0;border-top:1px solid var(--line)}
+ul.plain li:first-child{border-top:0}
+label{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+input,select,textarea{font:16px/1.4 var(--sans);width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:120px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accent);margin:0}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.form .full{grid-column:1/-1}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}}
+.hint{font-size:13px;color:var(--muted);margin-top:4px}
+.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.months label{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:8px;min-height:44px;margin:0;font-weight:400}
+dialog{border:0;border-radius:14px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,12,30,.45)}
+dialog form{padding:20px}
+dialog h3{font:600 22px/1.2 var(--serif);margin:0 0 14px}
+dialog .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.err{color:var(--warn);font-size:14px;margin:10px 0 0;white-space:pre-wrap}
+.big{font:600 clamp(30px,6vw,44px)/1.05 var(--sans);font-variant-numeric:tabular-nums;color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:calc(100vw - 32px)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;color:var(--accent)}
+.note{font-size:13px;color:var(--muted);margin-top:14px;max-width:80ch}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<header class="top pad">
+  <div class="wrap">
+    <h1>優待クロス帳</h1>
+    <p class="date" id="today-line">株主優待クロスの計画と記録</p>
+    <div class="figs" id="figs">
+      <div class="fig"><b>-</b><span>条件を満たす候補</span></div>
+      <div class="fig"><b>-</b><span>見込み利益の合計</span></div>
+      <div class="fig"><b>-</b><span>保有中の建玉</span></div>
+      <div class="fig"><b>-</b><span>必要資金のピーク</span></div>
+    </div>
+  </div>
+</header>
+<nav class="tabs pad" aria-label="画面">
+  <div class="wrap row" id="tabs">
+    <a href="#today">今日</a><a href="#plan">候補</a><a href="#watch">銘柄</a><a href="#pos">建玉</a><a href="#cal">カレンダー</a><a href="#tax">申告</a><a href="#setup">設定</a>
+  </div>
+</nav>
+<main class="pad">
+  <div class="wrap">
+    <div id="banner"></div>
+
+    <section id="v-today">
+      <div id="today-body"><p class="muted">読み込み中…</p></div>
+    </section>
+
+    <section id="v-plan" hidden>
+      <h2>条件を満たす候補</h2>
+      <p class="lead">見込み利益の大きい順。クロス日はエントリーの目安、利益は優待価値から貸株料などを引いた試算です。</p>
+      <div class="panel soft" style="margin-bottom:16px">
+        <div class="form">
+          <div><label for="f-budget">資金の上限（円・0は上限なし）</label><input id="f-budget" type="number" inputmode="numeric" min="0" step="10000"></div>
+          <div><label for="f-horizon">何日先の権利付最終日まで見るか</label>
+            <select id="f-horizon"><option value="30">30日</option><option value="60">60日</option><option value="90">90日</option><option value="120">120日</option><option value="180">180日</option></select></div>
+        </div>
+      </div>
+      <div id="plan-body"></div>
+    </section>
+
+    <section id="v-watch" hidden>
+      <h2>銘柄</h2>
+      <p class="lead">クロスしたい優待銘柄を登録します。優待内容・権利日・必要株数は会社のIRで確認してください。</p>
+      <div class="btns" style="margin-bottom:14px">
+        <button class="primary" id="b-add-item" type="button">銘柄を追加</button>
+        <button id="b-import" type="button">CSVを読み込む</button>
+        <button id="b-export" type="button" data-dl>CSVで保存</button>
+      </div>
+      <div id="watch-body"></div>
+    </section>
+
+    <section id="v-pos" hidden>
+      <h2>建玉</h2>
+      <p class="lead">クロスしたら記録します。記録があると、現渡しの日・返済期日・優待が届いたかの確認を「今日」に出します。</p>
+      <div class="btns" style="margin-bottom:14px"><button class="primary" id="b-add-pos" type="button">建てた建玉を記録</button></div>
+      <div id="pos-body"></div>
+    </section>
+
+    <section id="v-cal" hidden>
+      <h2>カレンダー</h2>
+      <p class="lead">登録した銘柄の権利付最終日・権利落ち日・各社の短期初日（一般信用の短期で建てられる最初の日）です。</p>
+      <div class="btns" style="margin-bottom:14px">
+        <label class="chk" style="margin:0"><input type="checkbox" id="f-monthend"> 月末権利の一覧を表示</label>
+        <button id="b-ics" type="button" data-dl>カレンダー(.ics)を保存</button>
+      </div>
+      <div id="cal-body"></div>
+    </section>
+
+    <section id="v-tax" hidden>
+      <h2>確定申告メモ</h2>
+      <p class="lead">受け取った優待は雑所得（その他）です。評価額は受け取った時の時価（金券なら額面など）を入れます。</p>
+      <div class="btns" style="margin-bottom:14px">
+        <select id="f-year" style="width:auto" aria-label="年"></select>
+        <button id="b-add-rec" type="button">手で追加</button>
+        <button id="b-memo" type="button" data-dl>メモを保存</button>
+      </div>
+      <div id="tax-body"></div>
+    </section>
+
+    <section id="v-setup" hidden>
+      <h2>設定</h2>
+      <p class="lead">料率は2026年9月時点の公表値をもとにした初期値です。証券会社の最新の条件に合わせて直し、確認した日を更新してください。</p>
+      <div id="setup-body"></div>
+    </section>
+
+    <p class="note">入力値と設定にもとづく試算です。特定の銘柄・証券会社・取引をすすめるものではなく、投資助言ではありません。料率・在庫・優待内容は変わるので、発注前に証券会社の画面と会社のIRで確認してください。</p>
+  </div>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script src="core.js"></script>
+<script>
+{
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const yen = (n) => (n == null || Number.isNaN(n) ? "-" : Math.round(n).toLocaleString("ja-JP"));
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const VIEWS = ["today", "plan", "watch", "pos", "cal", "tax", "setup"];
+
+// SBI証券で取引する前提の初期値（楽天・制度信用は設定でオンにできる）
+function appDefaults(extra) {
+  const s = YC.normalizeSettings(extra || null);
+  if (!extra || !extra.methods) for (const m of s.methods) m.enabled = m.broker === "SBI";
+  return s;
+}
+const S = { items: [], positions: [], records: [], settings: appDefaults(), mode: "loading",
+  demo: null, col: null, dl: null, open: new Set(), view: "today", result: null };
+const D = () => S.demo || S;
+
+// ---------- 保存 ----------
+const chains = new Map();
+function queue(id, fn) {
+  const prev = chains.get(id) || Promise.resolve();
+  const p = prev.catch(() => {}).then(fn).catch((e) => toast(dbError(e)));
+  chains.set(id, p);
+  return p;
+}
+function dbError(e) {
+  const c = e && e.code;
+  if (c === "quota_exceeded") return "保存できる件数の上限に達しました。不要な記録を消してください";
+  if (c === "invalid_argument") return "保存できませんでした（このページを編集できる権限がない可能性があります）";
+  if (c === "revoked" || c === "not_granted") return "保存先に接続できません。ページを開き直してください";
+  return "保存できませんでした。少し待ってからもう一度お試しください";
+}
+const clean = (o) => JSON.parse(JSON.stringify(o));
+const listOf = (kind) => (kind === "w" ? D().items : kind === "p" ? D().positions : D().records);
+function put(kind, obj) {
+  if (!obj.id) obj.id = `${kind}-${rid()}`;
+  if (!obj.created) obj.created = Date.now();
+  if (S.demo || !S.col) {
+    const arr = listOf(kind), i = arr.findIndex((x) => x.id === obj.id);
+    if (i >= 0) arr[i] = obj; else arr.push(obj);
+    render();
+    return Promise.resolve();
+  }
+  return queue(obj.id, () => S.col.doc(obj.id).set(clean(obj)));
+}
+function remove(kind, id) {
+  if (S.demo || !S.col) {
+    const arr = listOf(kind), i = arr.findIndex((x) => x.id === id);
+    if (i >= 0) arr.splice(i, 1);
+    render();
+    return Promise.resolve();
+  }
+  return queue(id, () => S.col.doc(id).delete());
+}
+let settingsTimer = null;
+function saveSettings() {
+  render();
+  if (S.demo || !S.col) return;
+  clearTimeout(settingsTimer);
+  settingsTimer = setTimeout(() => queue("settings", () => S.col.doc("settings").set(clean(S.settings))), 600);
+}
+
+// ---------- 画面の切り替え ----------
+function route() {
+  const v = location.hash.replace("#", "");
+  S.view = VIEWS.includes(v) ? v : "today";
+  for (const name of VIEWS) $(`#v-${name}`).hidden = name !== S.view;
+  for (const a of document.querySelectorAll("#tabs a")) {
+    if (a.getAttribute("href") === `#${S.view}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3600);
+}
+
+// ---------- 描画 ----------
+function render() {
+  const d = D();
+  const today = YC.todayISO();
+  let r;
+  try { r = YC.buildPlan(d.items, today, d.settings, d.positions); }
+  catch (e) { r = { today, plans: [], skipped: [String(e.message || e)], positions: d.positions, settings: d.settings, cal: YC.makeCalendar([], 2) }; }
+  S.result = r;
+  $("#today-line").textContent = `${YC.fmtDate(today).replace(/^(\d+)-(\d+)-(\d+)/, (_, y, m, dd) => `${y}年${Number(m)}月${Number(dd)}日`)}　株主優待クロスの計画と記録`;
+  const rec = YC.recommendedPlans(r);
+  const pk = YC.peakCapital(r);
+  const figs = [
+    [`${rec.length}件`, "条件を満たす候補"],
+    [`${yen(rec.reduce((a, p) => a + YC.recOf(p).netExpected, 0))}円`, "見込み利益の合計"],
+    [`${YC.openPositions(r).length}件`, "保有中の建玉"],
+    [pk.peak ? `${yen(pk.peak)}円` : "-", d.settings.capital_budget_yen ? `必要資金のピーク（上限 ${yen(d.settings.capital_budget_yen)}円）` : "必要資金のピーク"],
+  ];
+  $("#figs").innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+  renderBanner();
+  renderToday(r); renderPlan(r); renderWatch(r); renderPos(r); renderCal(r); renderTax(); renderSetup();
+  for (const b of document.querySelectorAll("[data-dl]")) b.hidden = !S.dl;
+}
+
+function renderBanner() {
+  const b = $("#banner");
+  if (S.demo) {
+    b.innerHTML = `<div class="banner"><p><strong>サンプル表示中</strong>　架空の銘柄で動きを試しています。ここでの変更は保存されません。</p><button type="button" id="b-demo-end">サンプルを終了</button></div>`;
+    $("#b-demo-end").onclick = () => { S.demo = null; render(); };
+  } else if (S.mode === "local") {
+    b.innerHTML = `<div class="banner warn"><p>この表示ではデータを保存できません（claude.ai にサインインして開くと保存されます）。入力した内容はページを閉じると消えます。</p></div>`;
+  } else if (S.mode === "slow") {
+    b.innerHTML = `<div class="banner warn"><p>保存したデータをまだ読み込めていません。通信状態を確認してください。</p></div>`;
+  } else b.innerHTML = "";
+}
+
+const KIND_CLASS = { "現渡し": "k-gen", "最終日": "k-last", "エントリー": "", "短期初日": "" };
+const KIND_WORD = { "エントリー": "クロスする", "最終日": "クロスの締め切り", "短期初日": "短期の売りが解禁", "現渡し": "現渡しする" };
+const isSBI = (m) => m && m.broker === "SBI";
+const sbiKubun = (m) => (YC.isSeido(m) ? "制度" : YC.isShortTerm(m) ? "一般（短期）" : "一般（無期限）");
+const fieldList = (rows) => `<dl class="fields">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+let stepState = {};
+try { stepState = JSON.parse(localStorage.getItem("yc-steps") || "{}"); } catch (e) { stepState = {}; }
+function stepKey(day, code, kind, i) { return `${day}|${code}|${kind}|${i}`; }
+function stepsHTML(day, code, kind, steps) {
+  return `<ol class="steps">${steps.map((st, i) => {
+    const k = stepKey(day, code, kind, i), done = !!stepState[k];
+    return `<li class="${done ? "done" : ""}"><input type="checkbox" data-step="${esc(k)}" aria-label="${esc(st.title)}"${done ? " checked" : ""}><div><b>${esc(st.title)}</b>${st.body ? `<span class="small">${esc(st.body)}</span>` : ""}${st.fields ? fieldList(st.fields) : ""}</div></li>`;
+  }).join("")}</ol>`;
+}
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (!t.dataset || !t.dataset.step) return;
+  if (t.checked) stepState[t.dataset.step] = 1; else delete stepState[t.dataset.step];
+  t.closest("li").classList.toggle("done", t.checked);
+  try { localStorage.setItem("yc-steps", JSON.stringify(stepState)); } catch (err) { /* 保存できなくても画面は動く */ }
+});
+
+// クロスの手順（SBI証券の画面の名前で）
+function crossSteps(p, sameDayClose) {
+  const m = p.best.method, it = p.item, sh = `${yen(it.shares)}株`;
+  const sbi = isSBI(m);
+  const cond = sameDayClose ? (sbi ? "引成（後場）" : "引成") : (sbi ? "寄成（前場）" : "寄成（寄付で成行）");
+  const steps = [];
+  steps.push({ title: "売りの在庫を確認する", body: sbi
+    ? `SBI証券にログイン →「取引」→「国内株式」で ${it.code} を開き、「信用新規売」で信用取引区分を「${sbiKubun(m)}」にしたときに売れる株数（在庫）が ${sh} 以上あるか見ます。足りなければ今回は見送り（別の日に在庫が出ることもあります）。`
+    : `${m.label} の在庫（売れる株数）が ${sh} 以上あるか見ます。` });
+  steps.push({ title: "① 先に「信用新規売」の注文を出す", body: "在庫を先に押さえるため、売りが先です。", fields: [
+    ["取引", "信用新規売"], ["銘柄", `${it.code} ${it.name}`], ["信用取引区分", sbi ? sbiKubun(m) : m.label], ["株数", sh],
+    ["価格", "成行"], ["執行条件", cond], ["預り区分", "特定預り"]] });
+  steps.push({ title: "② すぐに「現物買」の注文を出す", body: "売りと同じ株数・同じ条件にそろえます。NISA預りは選ばないこと。", fields: [
+    ["取引", "現物買"], ["銘柄", `${it.code} ${it.name}`], ["株数", sh], ["価格", "成行"], ["執行条件", cond], ["預り区分", "特定預り"]] });
+  steps.push({ title: "注文照会で2つとも受け付けられたか見る", body: sbi ? "「取引」→「注文照会」で、信用新規売と現物買の両方が並んでいればOK。" : "注文一覧で、売りと買いの両方が受け付けられているか確認。" });
+  steps.push({ title: sameDayClose ? "15:30 の大引けのあと、約定を確認して記録する" : "9:00 の寄付のあと、約定を確認して記録する",
+    body: "両方が同じ株数・同じ値段で約定していればクロス完成。下の「建てた」を押して記録します。片方だけなら講座第4回の対処を。" });
+  return steps;
+}
+function genSteps(pos, m, due) {
+  const sbi = isSBI(m), sh = `${yen(pos.shares)}株`;
+  return [
+    { title: "「現引・現渡」の画面を開く", body: sbi ? "SBI証券 →「取引」→「信用取引」→「現引・現渡」（または「口座管理」の信用建玉一覧から）。" : "信用取引の「現引・現渡」の画面を開きます。" },
+    { title: `${pos.code} の売建玉を選んで「現渡」を注文する`, body: "「返済買」ではなく「現渡」を選びます。", fields: [
+      ["銘柄", `${pos.code} ${pos.name}`], ["建玉", `${YC.fmtDate(pos.entry_date)}建て・${sh}`], ["返済方法", "現渡"], ["株数", sh]].concat(due ? [["返済期日", YC.fmtDate(due)]] : []) },
+    { title: "約定を確認して記録する", body: "その日の夕方には建玉と現物が両方消えます。下の「現渡しした」を押して記録。優待は2〜3か月後に届きます。" },
+  ];
+}
+function opCard(a, day, opts) {
+  const head = `<div class="hd"><span class="kind ${KIND_CLASS[a.kind] || ""}">${esc(KIND_WORD[a.kind] || a.kind)}</span><strong>${esc(a.code)} ${esc(a.name)}</strong></div>`;
+  if (a.kind === "現渡し") {
+    if (a.position) {
+      const m = YC.methodById(D().settings, a.position.method_id), due = YC.positionDue(S.result, a.position);
+      return `<article class="op">${head}<p class="why">権利は取れました。今日は売建玉を現渡しで返して終わりにします。</p>${stepsHTML(day, a.code, a.kind, genSteps(a.position, m, due))}<div class="btns"><button type="button" class="primary" data-act="close-pos" data-id="${esc(a.position.id)}">現渡しした</button></div></article>`;
+    }
+    return `<article class="op">${head}<p class="why">この銘柄をクロスしていたら、今日、売建玉を「現渡」で返します（SBI証券 →「取引」→「信用取引」→「現引・現渡」）。建てた記録をつけておくと、ここに手順と返済期日が出ます。</p></article>`;
+  }
+  if (a.kind === "短期初日") {
+    return `<article class="op">${head}<p class="why">${esc(a.text)}</p></article>`;
+  }
+  const p = a.plan, q = YC.recOf(p), it = p.item;
+  const why = `${it.benefit || "優待"}（優待価値 ${yen(q.value)}円）をもらうためのクロス。見込み利益 ${yen(q.netExpected)}円、売りは ${p.best.method.label}。権利付最終日は ${YC.fmtDate(p.rights.last)}、現渡しは ${YC.fmtDate(p.rights.ex)}。`;
+  return `<article class="op">${head}<p class="why">${esc(why)}</p>${stepsHTML(day, a.code, a.kind, crossSteps(p, opts && opts.sameDayClose))}<div class="btns"><button type="button" class="primary" data-act="open-pos" data-code="${esc(a.code)}" data-method="${esc(p.best.method.id)}" data-record="${esc(p.rights.record)}">建てた</button></div></article>`;
+}
+const crossActs = (acts) => acts.filter((a) => a.kind === "エントリー" || a.kind === "最終日");
+function slot(title, sub, cards) {
+  return cards.length ? `<div class="slot"><h3>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</h3>${cards.join("")}</div>` : "";
+}
+
+function renderToday(r) {
+  const d = D(), el = $("#today-body");
+  if (S.mode === "loading" && !S.demo) { el.innerHTML = `<p class="muted">保存したデータを読み込んでいます…</p>`; return; }
+  if (!d.items.length && !d.positions.length) {
+    el.innerHTML = `<div class="panel empty"><strong>まだ銘柄が登録されていません</strong>
+      <p>クロスしたい優待銘柄を登録すると、「いつ・SBI証券のどの画面で・何を入力するか」を手順で表示します。</p>
+      <div class="btns" style="justify-content:center"><button class="primary" type="button" data-act="add-item">銘柄を追加</button><button type="button" data-act="demo">サンプルで試す</button></div></div>`;
+    return;
+  }
+  const cal = r.cal, today = r.today, nxt = cal.next(today);
+  const alerts = YC.positionAlerts(r);
+  const rates = YC.ratesWarning(d.settings, today);
+  let html = "";
+  if (rates || alerts.length) {
+    html += `<div class="panel" style="border-color:var(--warn)"><h3>先に確認してください</h3><ul class="plain">`;
+    if (rates) html += `<li>${esc(rates)} <button type="button" class="ghost" data-act="go" data-to="setup">設定へ</button></li>`;
+    for (const a of alerts) {
+      const pos = a.position;
+      const btn = pos.status === "保有中" ? `<button type="button" class="ghost" data-act="close-pos" data-id="${esc(pos.id)}">現渡しした</button>`
+        : `<button type="button" class="ghost" data-act="recv-pos" data-id="${esc(pos.id)}">優待が届いた</button>`;
+      html += `<li>${esc(a.text)} ${btn}</li>`;
+    }
+    html += `</ul></div>`;
+  }
+  const md = (s) => YC.shortDate(s);
+  const now = new Date(), beforeOpen = now.getHours() < 9, beforeClose = now.getHours() < 15;
+  const shownToday = new Set();
+  if (cal.isBiz(today)) {
+    const ta = YC.actionsOn(today, r);
+    const gen = ta.filter((a) => a.kind === "現渡し");
+    const cr = crossActs(ta);
+    html += slot(`今日 ${md(today)}・取引時間中（9:00〜15:30）`, "現渡しはこの時間に注文します", gen.map((a) => opCard(a, today)));
+    if (cr.length && (beforeOpen || beforeClose)) {
+      cr.forEach((a) => shownToday.add(a.code));
+      if (beforeOpen) html += slot(`今日 ${md(today)}・朝 8:59 まで`, "寄付（9:00）で約定させる注文", cr.map((a) => opCard(a, today)));
+      else html += slot(`今日 ${md(today)}・大引け（15:30）の前まで`, "朝に間に合わなかったら、両方とも「引成」で同じ株数を出します", cr.map((a) => opCard(a, today, { sameDayClose: true })));
+    }
+  }
+  const na = YC.actionsOn(nxt, r);
+  const naCross = crossActs(na), later = naCross.filter((a) => shownToday.has(a.code));
+  html += slot(`今夜〜 ${md(nxt)} 朝 8:59 まで`, "前の晩のうちに注文しておけます", naCross.filter((a) => !shownToday.has(a.code)).map((a) => opCard(a, nxt)));
+  if (later.length) html += `<p class="note">${esc(later.map((a) => `${a.code} ${a.name}`).join("、"))} は、今日できなかった場合、今夜〜${md(nxt)}朝8:59に上と同じ手順で注文しても間に合います。</p>`;
+  html += slot(`${md(nxt)}・取引時間中（9:00〜15:30）`, "", na.filter((a) => a.kind === "現渡し").map((a) => opCard(a, nxt)));
+  html += slot(`${md(nxt)} の予定（参考）`, "", na.filter((a) => a.kind === "短期初日").map((a) => opCard(a, nxt)));
+
+  // このあとの予定
+  const sched = [];
+  let day = cal.next(nxt);
+  const end = YC.addDays(nxt, 60);
+  while (day <= end && sched.length < 12) {
+    for (const a of YC.actionsOn(day, r)) if (a.kind !== "短期初日" || !sched.some((x) => x.code === a.code)) sched.push(Object.assign({ day }, a));
+    day = cal.next(day);
+  }
+  const whenOf = (a) => (a.kind === "現渡し" ? "取引時間中" : a.kind === "短期初日" ? "前の晩から在庫を確認" : "前の晩〜朝8:59");
+  html += `<div class="slot"><h3>このあとの予定<small>日付が近づくと、ここが手順つきで「今日」「今夜」に上がってきます</small></h3>${sched.length
+    ? `<ul class="sched">${sched.slice(0, 12).map((a) => `<li><strong>${esc(YC.fmtDate(a.day))}</strong><span class="kind ${KIND_CLASS[a.kind] || ""}">${esc(KIND_WORD[a.kind])}</span><span>${esc(a.code)} ${esc(a.name)}　<span class="small muted">${whenOf(a)}</span></span></li>`).join("")}</ul>`
+    : `<p class="muted">60日先までに予定はありません。銘柄を追加すると予定が出ます。</p>`}</div>`;
+  html += `<p class="note">手順の画面の名前は SBI証券のパソコン画面のものです（スマホアプリでは少し違うことがあります）。チェックはこの端末にだけ残ります。</p>`;
+  el.innerHTML = html;
+}
+
+function costLine(q) {
+  const parts = [`貸株料 ${yen(q.lendingFee)}円（${q.lendingDays}日分）`];
+  if (YC.isSeido(q.method)) parts.push(`逆日歩 想定${yen(q.gExp)}円／最高料率×倍率なら${yen(q.gWorst)}円（${q.gDays}日分）`);
+  parts.push(`手数料 ${yen(q.commissions)}円`);
+  if (q.dividendCost) parts.push(`配当まわり ${yen(Math.abs(q.dividendCost))}円${q.dividendCost > 0 ? "損" : "得"}`);
+  if (q.benefitTax) parts.push(`優待の税(目安) ${yen(q.benefitTax)}円`);
+  return parts.join(" ／ ");
+}
+const shortMethod = (m) => (YC.isSeido(m) ? "制度信用" : `${m.broker} ${YC.isShortTerm(m) ? "短期" : "無期限"}`);
+function links(code) {
+  if (!/^\d{3}[0-9A-Z]$/.test(code)) return "";
+  return `<a href="https://kabutan.jp/stock/?code=${encodeURIComponent(code)}" target="_blank" rel="noopener">株探</a> ／ <a href="https://finance.yahoo.co.jp/quote/${encodeURIComponent(code)}.T" target="_blank" rel="noopener">Yahoo!ファイナンス</a>`;
+}
+function planCard(p, r) {
+  const it = p.item, rd = p.rights, mp = p.best, q = mp.recommended, key = `${it.id || it.code}|${rd.record}`;
+  const open = S.open.has(key);
+  const due = YC.isShortTerm(mp.method) ? YC.shortDueDate(r.cal, q.entry, mp.method) : null;
+  let html = `<article class="card"><div class="head"><div class="title">${esc(it.code)} ${esc(it.name)}</div><div class="profit">${yen(q.netExpected)}<small>円</small></div></div>
+    <div class="meta"><span><em>クロス日</em>${esc(YC.shortDate(q.entry))}</span><span><em>どこで</em>${esc(shortMethod(mp.method))}</span><span><em>付最終日</em>${esc(YC.shortDate(rd.last))}</span><span><em>現渡し</em>${esc(YC.shortDate(rd.ex))}</span></div>
+    <div class="btns"><span class="tag">${esc(p.phase)}</span>${p.popularityAuto ? `<span class="tag">人気: ${esc(p.popularity)}（自動）</span>` : ""}
+      <button type="button" class="ghost" data-act="toggle" data-key="${esc(key)}">${open ? "閉じる" : "くわしく"}</button>
+      ${YC.crossedOf(p) ? "" : `<button type="button" data-act="open-pos" data-code="${esc(it.code)}" data-method="${esc(mp.method.id)}" data-record="${esc(rd.record)}">建てた</button>`}</div>`;
+  if (open) {
+    const rows = p.methodPlans.map((x) => `<tr><td>${esc(x.method.label)}</td><td>${esc(YC.shortDate(x.windowStart))}</td><td>${esc(YC.shortDate(x.breakeven))}</td><td class="r">${yen(YC.decisionNet(x.cheapest, D().settings))}</td><td>${x.recommended ? esc(YC.shortDate(x.recommended.entry)) : "-"}</td><td class="r">${x.recommended ? yen(x.recommended.netExpected) : "-"}</td><td>${esc(x.reason)}</td></tr>`).join("");
+    html += `<div class="detail">
+      <p><strong>目安:</strong> ${esc(mp.method.label)} で ${esc(YC.fmtDate(q.entry))} にクロス → ${esc(YC.fmtDate(rd.ex))} に現渡し（${esc(mp.reason)}）</p>
+      <p><strong>コスト:</strong> ${esc(costLine(q))}　／　必要資金 ${yen(p.capital)}円</p>
+      <p><strong>いつ・何をするか</strong></p>
+      <ul>
+        <li><strong>${esc(YC.fmtDate(r.cal.add(q.entry, -1)))} の夜〜${esc(YC.fmtDate(q.entry))} 朝8:59</strong>：在庫を確認して、先に信用新規売（${esc(isSBI(mp.method) ? sbiKubun(mp.method) : mp.method.label)}・${yen(it.shares)}株・成行・${isSBI(mp.method) ? "寄成（前場）" : "寄成"}）、すぐ現物買（${yen(it.shares)}株・成行・${isSBI(mp.method) ? "寄成（前場）" : "寄成"}・特定預り）</li>
+        <li><strong>${esc(YC.fmtDate(q.entry))} 9:00すぎ</strong>：同じ株数・同じ値段で約定したか確認し、「建てた」で記録</li>
+        <li><strong>${esc(YC.fmtDate(rd.ex))}（権利落ち日）の取引時間中</strong>：「現引・現渡」から「現渡」で返す${due ? `（返済期日 ${esc(YC.fmtDate(due))}）` : ""}</li>
+        <li><strong>2〜3か月後</strong>：優待が届いたら「建玉」タブの「優待が届いた」で記録</li>
+      </ul>
+      <p class="small muted">当日の手順はチェック付きで「今日」タブに出ます。画面の名前はSBI証券のパソコン画面のものです。アプリでは表示が少し違うことがあります。</p>
+      <div class="scrollx"><table class="stack"><thead><tr><th>方法</th><th>建て可能</th><th>損益分岐</th><th class="r">最終日の利益</th><th>目安日</th><th class="r">目安日の利益</th><th>備考</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${p.warnings.length ? `<ul>${p.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+      ${links(it.code) ? `<p class="small">参考: ${links(it.code)}（優待内容は会社のIRで確認）</p>` : ""}
+    </div>`;
+  }
+  return html + `</article>`;
+}
+function passedReason(p, s) {
+  if (p.excludedReason) return p.excludedReason;
+  const mp = p.shown || p.best || p.reference;
+  if (!mp) return "売建できる方法がありません（一般信用の取扱いなし・貸借銘柄でもない）";
+  return `${mp.reason}（参考: ${mp.method.label}で最終日にクロスした場合の利益 ${yen(YC.decisionNet(mp.cheapest, s))}円）`;
+}
+function renderPlan(r) {
+  const s = D().settings;
+  if (document.activeElement !== $("#f-budget")) $("#f-budget").value = s.capital_budget_yen || 0;
+  const hz = $("#f-horizon");
+  if (![...hz.options].some((o) => Number(o.value) === s.horizon_days)) hz.insertAdjacentHTML("beforeend", `<option value="${s.horizon_days}">${s.horizon_days}日</option>`);
+  hz.value = String(s.horizon_days);
+  const rec = YC.recommendedPlans(r), passed = YC.passedPlans(r), settling = YC.settlingPlans(r);
+  let html = rec.length ? `<div class="cards">${rec.map((p) => planCard(p, r)).join("")}</div>`
+    : `<div class="panel empty"><strong>条件を満たす候補はありません</strong><p>銘柄を登録するか、対象期間を広げてください。</p></div>`;
+  const pk = YC.peakCapital(r);
+  if (pk.peak) html += `<p style="margin-top:16px">目安どおりに建てた場合の必要資金のピーク: <strong class="num">${yen(pk.peak)}円</strong>（${esc(YC.fmtDate(pk.day))}ごろ）<br><span class="small muted">現物代金＋委託保証金（建玉の${Math.round(s.margin_rate * 100)}%、最低${yen(s.min_margin_deposit_yen)}円）。保有中の建玉を含みます。</span></p>`;
+  if (passed.length) html += `<h3 style="margin-top:24px">見送り</h3><ul class="plain">${passed.map((p) => `<li><strong>${esc(p.item.code)} ${esc(p.item.name)}</strong> <span class="muted small">${Number(p.rights.record.slice(5, 7))}月権利・付最終日 ${esc(YC.shortDate(p.rights.last))}</span><br><span class="small">${esc(passedReason(p, s))}</span></li>`).join("")}</ul>`;
+  if (settling.length) html += `<h3 style="margin-top:24px">権利付最終日を過ぎた銘柄</h3><ul class="plain">${settling.map((p) => `<li>${esc(p.item.code)} ${esc(p.item.name)}: 現渡し ${esc(YC.fmtDate(p.rights.ex))}（${esc(p.phase)}）</li>`).join("")}</ul>`;
+  if (r.skipped.length) html += `<h3 style="margin-top:24px">計算できなかった銘柄</h3><ul class="plain">${r.skipped.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (S.dl && r.plans.length) html += `<div class="btns" style="margin-top:16px"><button type="button" data-act="dl-plan">一覧をCSVで保存</button></div>`;
+  $("#plan-body").innerHTML = html;
+}
+
+function itemIssues(it, s) {
+  const out = [...(it.notes || [])];
+  const u = YC.unknownBrokers(it, s);
+  if (u.length) out.push(`「一般信用」の ${u.join("、")} を読めません`);
+  if (!YC.methodsFor(it, s).length) out.push("売建できる方法がありません");
+  if (it.price == null) out.push("株価が空です");
+  return out;
+}
+function ippanLabel(it, s) {
+  if (it.ippan_brokers == null) return "全社を候補";
+  if (!it.ippan_brokers.length) return "なし";
+  const byId = Object.fromEntries(s.methods.map((m) => [m.id, shortMethod(m)]));
+  return it.ippan_brokers.map((b) => byId[b] || b).join("、");
+}
+function renderWatch(r) {
+  const d = D(), s = d.settings;
+  if (!d.items.length) { $("#watch-body").innerHTML = `<div class="panel empty"><strong>銘柄がありません</strong><p>「銘柄を追加」から登録するか、CSVを読み込んでください。</p></div>`; return; }
+  const cal = r.cal, today = r.today;
+  const rows = d.items.map((it) => {
+    const issues = itemIssues(it, s);
+    const nx = YC.upcomingRights(it, today, cal)[0];
+    return `<tr><td><strong>${esc(it.code)}</strong>${it.enabled === false ? ` <span class="tag">無効</span>` : ""}</td><td>${esc(it.name)}${issues.length ? `<br><span class="tag warn">${esc(issues.join(" ／ "))}</span>` : ""}</td>
+      <td>${esc(it.record_months.join("・"))}月${it.record_day === "末" ? "末" : esc(it.record_day) + "日"}</td><td>${nx ? esc(YC.shortDate(nx.last)) : "-"}</td>
+      <td class="r">${yen(it.price)}</td><td class="r">${yen(it.benefit_value)}</td><td>${esc(ippanLabel(it, s))}${it.taishaku ? "・制度" : ""}</td><td>${esc(it.popularity || "自動")}</td>
+      <td><div class="btns"><button type="button" class="ghost" data-act="edit-item" data-id="${esc(it.id)}">編集</button><button type="button" class="ghost" data-act="del-item" data-id="${esc(it.id)}">削除</button></div></td></tr>`;
+  }).join("");
+  $("#watch-body").innerHTML = `<div class="scrollx"><table class="stack"><thead><tr><th>コード</th><th>銘柄</th><th>権利</th><th>次の付最終日</th><th class="r">株価</th><th class="r">優待価値</th><th>売建の方法</th><th>人気</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderPos(r) {
+  const d = D(), s = d.settings, cal = r.cal;
+  if (!d.positions.length) { $("#pos-body").innerHTML = `<div class="panel empty"><strong>記録された建玉はありません</strong><p>クロスしたら「建てた建玉を記録」で残します。</p></div>`; return; }
+  const groups = [["保有中", "保有中"], ["現渡し済", "現渡し済・優待待ち"], ["受取済", "優待受取済"]];
+  let html = "";
+  for (const [st, title] of groups) {
+    const list = d.positions.filter((p) => p.status === st).sort((a, b) => a.no - b.no);
+    if (!list.length) continue;
+    html += `<h3 style="margin-top:18px">${title}（${list.length}件）</h3><div class="cards">`;
+    for (const p of list) {
+      const rd = cal.rights(p.record_date), m = YC.methodById(s, p.method_id);
+      const due = YC.positionDue(r, p);
+      let line = `${esc(m ? m.label : p.method_id)}・${yen(p.shares)}株・${yen(p.price)}円・${esc(YC.fmtDate(p.entry_date))}建て`;
+      let extra = "";
+      if (st === "保有中") { line += ` ／ 現渡し ${esc(YC.fmtDate(rd.ex))}${due ? ` ／ 返済期日 ${esc(YC.fmtDate(due))}` : ""}`; extra = `<button type="button" class="primary" data-act="close-pos" data-id="${esc(p.id)}">現渡しした</button>`; }
+      else if (st === "現渡し済") { line += ` ／ ${esc(YC.fmtDate(p.close_date))} 現渡し`; extra = `<button type="button" class="primary" data-act="recv-pos" data-id="${esc(p.id)}">優待が届いた</button>`; }
+      else line += ` ／ ${esc(YC.fmtDate(p.received_date))} 受取`;
+      html += `<article class="card"><div class="head"><div class="title">#${esc(p.no)} ${esc(p.code)} ${esc(p.name)}</div><span class="tag">権利確定日 ${esc(p.record_date)}</span></div><p class="small" style="margin:6px 0 8px">${line}</p><div class="btns">${extra}<button type="button" class="ghost" data-act="del-pos" data-id="${esc(p.id)}">削除</button></div></article>`;
+    }
+    html += `</div>`;
+  }
+  $("#pos-body").innerHTML = html;
+}
+
+function monthsFrom(start, n) { let [y, m] = YC.ymd(start); const out = []; for (let i = 0; i < n; i++) { out.push([y, m]); m++; if (m > 12) { y++; m = 1; } } return out; }
+function renderCal(r) {
+  const d = D(), s = d.settings, cal = r.cal;
+  const shorts = YC.enabledMethods(s).filter(YC.isShortTerm);
+  const start = r.today.slice(0, 8) + "01";
+  const monthEnd = $("#f-monthend").checked || !d.items.length;
+  const rows = [];
+  for (const [y, m] of monthsFrom(start, 12)) {
+    if (monthEnd) rows.push([cal.rights(YC.recordDateFor(y, m, "末")), "（月末権利）"]);
+    else for (const it of d.items) if (it.enabled !== false && it.record_months.includes(m)) rows.push([cal.rights(YC.recordDateFor(y, m, it.record_day)), `${it.code} ${it.name}`]);
+  }
+  rows.sort((a, b) => (a[0].last < b[0].last ? -1 : a[0].last > b[0].last ? 1 : 0));
+  const head = `<tr><th>権利付最終日</th><th>権利落ち日</th><th>権利確定日</th><th>銘柄</th>${shorts.map((m) => `<th>${esc(m.broker)}短期初日</th>`).join("")}</tr>`;
+  const body = rows.map(([rd, label]) => `<tr${rd.ex < r.today ? ` class="muted"` : ""}><td><strong>${esc(YC.fmtDate(rd.last))}</strong></td><td>${esc(YC.fmtDate(rd.ex))}</td><td>${esc(YC.fmtDate(rd.record))}</td><td>${esc(label)}</td>${shorts.map((m) => `<td>${esc(YC.fmtDate(YC.shortWindowStart(cal, rd.ex, m)))}</td>`).join("")}</tr>`).join("");
+  $("#cal-body").innerHTML = rows.length ? `<div class="scrollx"><table class="stack"><thead>${head}</thead><tbody>${body}</tbody></table></div><p class="note">短期初日は、返済期日が権利落ち日以降になる最初の約定日として計算した目安です（SBI証券は権利落ち日の15営業日前、楽天証券は13日前）。各社の告知で確認してください。</p>`
+    : `<div class="panel empty"><strong>表示する権利日がありません</strong></div>`;
+}
+
+function renderTax() {
+  const d = D();
+  const years = new Set([Number(YC.todayISO().slice(0, 4))]);
+  for (const x of d.records) years.add(Number(x.received.slice(0, 4)));
+  const sel = $("#f-year"), cur = Number(sel.value) || Number(YC.todayISO().slice(0, 4));
+  sel.innerHTML = [...years].sort((a, b) => b - a).map((y) => `<option value="${y}">${y}年分</option>`).join("");
+  sel.value = String(years.has(cur) ? cur : Math.max(...years));
+  const t = YC.taxSummary(d.records, Number(sel.value));
+  let html = `<div class="grid2"><div class="panel"><div class="muted small">雑所得（その他）の収入金額</div><div class="big">${yen(t.income)}円</div><p class="small">確定申告書の「雑所得・その他」に記入。必要経費は0円として集計（クロス費用は株の譲渡損益側で処理済みとする一般的な考え方）。</p></div>
+    <div class="panel soft small"><p style="margin-top:0">優待 ${t.rows.length}件 ／ クロス費用（参考）${yen(t.crossCost)}円 ／ 受取配当 ${yen(t.dividend)}円 ／ 配当落調整金 ${yen(t.adjustment)}円${t.sold ? ` ／ 売却額 ${yen(t.sold)}円` : ""}</p>
+    <p style="margin-bottom:0">「給与以外の所得が20万円以下なら申告不要」は確定申告をしない会社員向けの特例です。副業で確定申告をするなら、優待も金額にかかわらず含めます。住民税にはこの特例がありません。</p></div></div>`;
+  if (t.cautions.length) html += `<div class="panel" style="border-color:var(--warn);margin-top:16px"><h3>見直してほしい行</h3><ul class="plain">${t.cautions.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>`;
+  html += t.rows.length ? `<div class="scrollx" style="margin-top:16px"><table class="stack"><thead><tr><th>受取日</th><th>コード</th><th>銘柄</th><th>優待内容</th><th class="r">評価額</th><th class="r">売却額</th><th class="r">クロス費用</th><th></th></tr></thead><tbody>${t.rows.map((x) => `<tr><td>${esc(x.received)}</td><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.benefit)}</td><td class="r">${yen(YC.incomeOf(x))}</td><td class="r">${x.sold == null ? "" : yen(x.sold)}</td><td class="r">${yen((x.lending || 0) + (x.gyakuhibu || 0) + (x.commission || 0))}</td><td><div class="btns"><button type="button" class="ghost" data-act="edit-rec" data-id="${esc(x.id)}">編集</button><button type="button" class="ghost" data-act="del-rec" data-id="${esc(x.id)}">削除</button></div></td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="muted" style="margin-top:16px">この年の記録はまだありません。建玉の「優待が届いた」か「手で追加」で記録します。</p>`;
+  $("#tax-body").innerHTML = html;
+}
+
+function renderSetup() {
+  const el = $("#setup-body");
+  if (el.contains(document.activeElement)) return; // 入力中は作り直さない
+  const s = D().settings;
+  const pct = (v) => +(v * 100).toFixed(3);
+  el.innerHTML = `<div class="panel" style="margin-bottom:16px"><h3>料率の確認</h3>
+    <div class="btns"><span>料率を確認した日: <strong>${esc(s.rates_checked_on || "未入力")}</strong></span><button type="button" data-act="rates-today">今日確認した</button></div></div>
+    <div class="panel" style="margin-bottom:16px"><h3>判定</h3><div class="form">
+      <div><label for="s-min">最低利益（円）</label><input id="s-min" data-s="min_profit_yen" type="number" min="0" value="${s.min_profit_yen}"></div>
+      <div><label for="s-val">優待の評価</label><select id="s-val" data-s="valuation"><option value="benefit"${s.valuation === "benefit" ? " selected" : ""}>優待価値（自分で使う場合）</option><option value="resale"${s.valuation === "resale" ? " selected" : ""}>換金価値（売った場合）</option></select></div>
+      <div><label for="s-dep">信用口座の最低保証金（円）</label><input id="s-dep" data-s="min_margin_deposit_yen" type="number" min="0" step="10000" value="${s.min_margin_deposit_yen}"></div>
+      <div><label for="s-tax">優待にかかる税率の目安（%）</label><input id="s-tax" data-s="benefit_tax_rate" data-pct type="number" min="0" max="60" step="0.01" value="${pct(s.benefit_tax_rate)}"><div class="hint">例: 所得税20.42%＋住民税10% → 30.42。0なら税引前で評価</div></div>
+      <div><label for="s-seido">制度信用の判定</label><select id="s-seido" data-s="seido_risk_basis"><option value="worst"${s.seido_risk_basis === "worst" ? " selected" : ""}>逆日歩を最高料率×4倍で見積もる（おすすめ）</option><option value="expected"${s.seido_risk_basis === "expected" ? " selected" : ""}>入力した逆日歩の想定で見積もる</option></select></div>
+      <div><label for="s-ex">売買しない銘柄コード（勤務先・取引先など）</label><input id="s-ex" data-s="exclude_codes" value="${esc(s.exclude_codes.join(", "))}"><div class="hint">カンマ区切り。インサイダー規制・社内規程の対象になり得る銘柄は最初から外す</div></div>
+      <label class="chk"><input type="checkbox" data-s="auto_popularity" id="s-auto"${s.auto_popularity ? " checked" : ""}> 人気が空欄なら自動判定（3月・9月、または優待利回り1%以上なら高）</label>
+      <label class="chk"><input type="checkbox" data-s="dividend_tax_recovered" id="s-div"${s.dividend_tax_recovered ? " checked" : ""}> 配当の税は特定口座の損益通算で戻る（株式数比例配分方式＋特定口座で受け入れ）</label>
+      <label class="chk"><input type="checkbox" data-s="include_long_term" id="s-long"${s.include_long_term ? " checked" : ""}> 長期保有条件つきの銘柄も候補に含める</label>
+    </div></div>
+    <div class="panel"><h3>証券会社の売建方法</h3><div class="scrollx"><table class="stack"><thead><tr><th>使う</th><th>方法</th><th class="r">貸株料（年%）</th><th class="r">返済期限</th><th>数え方</th><th class="r">手数料（買/売・円）</th></tr></thead><tbody>
+      ${s.methods.map((m, i) => `<tr><td><input type="checkbox" aria-label="${esc(m.label)}を使う" data-m="${i}" data-f="enabled"${m.enabled ? " checked" : ""}></td><td>${esc(m.label)}</td>
+        <td class="r"><input aria-label="${esc(m.label)}の貸株料" data-m="${i}" data-f="lending_rate" data-pct type="number" step="0.01" min="0" value="${pct(m.lending_rate)}" style="max-width:110px"></td>
+        <td class="r">${YC.isShortTerm(m) ? `<input aria-label="${esc(m.label)}の返済期限" data-m="${i}" data-f="max_hold_days" type="number" min="1" value="${m.max_hold_days}" style="max-width:90px">` : (YC.isSeido(m) ? "6か月" : "無期限")}</td>
+        <td>${YC.isShortTerm(m) ? `<select aria-label="${esc(m.label)}の数え方" data-m="${i}" data-f="hold_basis"><option value="business"${m.hold_basis === "business" ? " selected" : ""}>営業日</option><option value="calendar"${m.hold_basis === "calendar" ? " selected" : ""}>暦日</option></select>` : ""}</td>
+        <td class="r"><div class="btns" style="justify-content:flex-end"><input aria-label="買の手数料" data-m="${i}" data-f="commission_buy" type="number" min="0" value="${m.commission_buy}" style="max-width:90px"><input aria-label="売の手数料" data-m="${i}" data-f="commission_short" type="number" min="0" value="${m.commission_short}" style="max-width:90px"></div></td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="btns" style="margin-top:12px"><button type="button" class="danger" data-act="reset-settings">初期値に戻す</button></div></div>`;
+}
+
+// ---------- 入力フォーム（ダイアログ） ----------
+const dlg = $("#dlg"), dform = $("#dlg-form");
+let onSubmit = null;
+function openDialog(html, submit) {
+  dform.innerHTML = html;
+  onSubmit = submit;
+  dlg.showModal();
+  const first = dform.querySelector("input,select,textarea");
+  if (first) first.focus();
+}
+dform.addEventListener("submit", async (e) => {
+  const btn = e.submitter;
+  if (!btn || btn.value === "cancel") { dlg.close(); return; }
+  e.preventDefault();
+  const errEl = dform.querySelector(".err");
+  try {
+    const ok = await onSubmit(new FormData(dform), btn.value);
+    if (ok !== false) dlg.close();
+  } catch (err) { if (errEl) errEl.textContent = err.message || String(err); }
+});
+const val = (fd, k) => (fd.get(k) == null ? "" : String(fd.get(k)).trim());
+const numOrNull = (fd, k) => YC.toNumber(val(fd, k));
+const foot = (label) => `<p class="err" role="alert"></p><div class="foot"><button value="cancel" formnovalidate>やめる</button><button class="primary" value="ok">${label}</button></div>`;
+
+function itemDialog(it) {
+  const s = D().settings, ippan = s.methods.filter((m) => !YC.isSeido(m));
+  const x = it || { code: "", name: "", record_months: [], record_day: "末", shares: 100, price: null, benefit: "", benefit_value: null, resale_value: null, dividend: 0, taishaku: false, ippan_brokers: null, long_term: "", popularity: "", gyakuhibu_est: null, gyakuhibu_worst: null, crossed: false, memo: "", enabled: true };
+  const allIppan = x.ippan_brokers == null;
+  const v = (n) => (n == null ? "" : n);
+  openDialog(`<h3>${it ? "銘柄を編集" : "銘柄を追加"}</h3><div class="form">
+    <div><label for="i-code">銘柄コード</label><input id="i-code" name="code" required value="${esc(x.code)}" autocomplete="off"></div>
+    <div><label for="i-name">銘柄名</label><input id="i-name" name="name" value="${esc(x.name)}"></div>
+    <div class="full"><label>権利月</label><div class="months">${Array.from({ length: 12 }, (_, i) => `<label><input type="checkbox" name="m" value="${i + 1}"${x.record_months.includes(i + 1) ? " checked" : ""}>${i + 1}月</label>`).join("")}</div></div>
+    <div><label for="i-day">権利日</label><input id="i-day" name="record_day" value="${esc(x.record_day)}"><div class="hint">月末なら「末」、20日なら「20」</div></div>
+    <div><label for="i-shares">必要株数</label><input id="i-shares" name="shares" type="number" min="1" step="1" value="${v(x.shares)}"></div>
+    <div><label for="i-price">株価（円）</label><input id="i-price" name="price" type="number" min="0" step="any" value="${v(x.price)}"><div class="hint">貸株料の計算用。だいたいでOK</div></div>
+    <div><label for="i-div">1株配当（円）</label><input id="i-div" name="dividend" type="number" min="0" step="any" value="${v(x.dividend || "")}"></div>
+    <div class="full"><label for="i-benefit">優待内容</label><input id="i-benefit" name="benefit" value="${esc(x.benefit)}" placeholder="QUOカード1000円 など"></div>
+    <div><label for="i-bv">優待価値（円・自分で使う場合）</label><input id="i-bv" name="benefit_value" type="number" min="0" required value="${v(x.benefit_value)}"></div>
+    <div><label for="i-rv">換金価値（円・売った場合）</label><input id="i-rv" name="resale_value" type="number" min="0" value="${v(x.resale_value)}"></div>
+    <div class="full"><label>一般信用で売れる方法（証券会社の「一般信用売建可能銘柄一覧」で確認）</label>
+      <label class="chk"><input type="checkbox" name="ippan_all" id="i-all"${allIppan ? " checked" : ""}> わからない（全部を候補にする）</label>
+      <div class="btns">${ippan.map((m) => `<label class="chk" style="margin-right:10px"><input type="checkbox" name="ippan" value="${esc(m.id)}"${!allIppan && x.ippan_brokers.includes(m.id) ? " checked" : ""}> ${esc(shortMethod(m))}</label>`).join("")}</div></div>
+    <label class="chk"><input type="checkbox" name="taishaku"${x.taishaku ? " checked" : ""}> 貸借銘柄（制度信用で売れる）</label>
+    <div><label for="i-pop">人気</label><select id="i-pop" name="popularity">${[["", "自動判定"], ["高", "高（早めに在庫確保）"], ["中", "中"], ["低", "低（最終日でよい）"]].map(([k, l]) => `<option value="${k}"${x.popularity === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="full"><label for="i-long">長期保有条件</label><input id="i-long" name="long_term" value="${esc(x.long_term)}" placeholder="例: 1年以上継続保有（条件があれば書く）"></div>
+    <details class="full"><summary>くわしい設定</summary><div class="form" style="margin-top:6px">
+      <div><label for="i-ge">逆日歩の想定（円/株/日）</label><input id="i-ge" name="gyakuhibu_est" type="number" min="0" step="any" value="${v(x.gyakuhibu_est)}"></div>
+      <div><label for="i-gw">逆日歩の見積もり上限（円/株/日）</label><input id="i-gw" name="gyakuhibu_worst" type="number" min="0" step="any" value="${v(x.gyakuhibu_worst)}"></div>
+      <div class="full"><label for="i-memo">メモ</label><input id="i-memo" name="memo" value="${esc(x.memo)}"></div>
+      <label class="chk"><input type="checkbox" name="crossed"${x.crossed ? " checked" : ""}> クロス済み（建玉を記録しない場合）</label>
+      <label class="chk"><input type="checkbox" name="enabled"${x.enabled !== false ? " checked" : ""}> 計算に使う</label>
+    </div></details>
+  </div>${foot("保存")}`, async (fd) => {
+    const months = fd.getAll("m").map(Number);
+    if (!months.length) throw new Error("権利月を1つ以上選んでください");
+    const code = YC.normalizeCode(val(fd, "code"));
+    if (!code) throw new Error("銘柄コードを入れてください");
+    const bv = numOrNull(fd, "benefit_value");
+    if (bv == null) throw new Error("優待価値を入れてください");
+    const shares = numOrNull(fd, "shares") || 100;
+    if (shares <= 0 || shares !== Math.floor(shares)) throw new Error("必要株数は正の整数で入れてください");
+    let day = YC.nfkc(val(fd, "record_day")).replace(/日$/, "");
+    if (["", "末", "末日", "月末"].includes(day)) day = "末";
+    else if (!/^\d+$/.test(day) || Number(day) < 1 || Number(day) > 31) throw new Error("権利日は「末」か 1〜31 で入れてください");
+    else day = String(Number(day));
+    const all = fd.get("ippan_all") === "on";
+    const obj = Object.assign({}, it || {}, {
+      code, name: val(fd, "name") || code, record_months: months, record_day: day, shares, price: numOrNull(fd, "price"),
+      benefit: val(fd, "benefit"), benefit_value: Math.trunc(bv), resale_value: numOrNull(fd, "resale_value"), dividend: numOrNull(fd, "dividend") || 0,
+      taishaku: fd.get("taishaku") === "on", ippan_brokers: all ? null : fd.getAll("ippan").map(String), long_term: val(fd, "long_term"),
+      popularity: val(fd, "popularity"), gyakuhibu_est: numOrNull(fd, "gyakuhibu_est"), gyakuhibu_worst: numOrNull(fd, "gyakuhibu_worst"),
+      crossed: fd.get("crossed") === "on", memo: val(fd, "memo"), enabled: fd.get("enabled") === "on", notes: [],
+    });
+    await put("w", obj);
+    toast(it ? "銘柄を更新しました" : "銘柄を追加しました");
+  });
+}
+
+function posDialog(pre) {
+  const d = D(), s = d.settings, cal = S.result.cal, today = YC.todayISO();
+  const methods = s.methods.filter((m) => m.enabled);
+  const item = d.items.find((i) => i.code === (pre && pre.code));
+  const defDate = cal.isBiz(today) ? today : cal.onOrBefore(today);
+  openDialog(`<h3>建てた建玉を記録</h3><div class="form">
+    <div><label for="p-code">銘柄コード</label><input id="p-code" name="code" list="p-codes" required value="${esc((pre && pre.code) || "")}"><datalist id="p-codes">${d.items.map((i) => `<option value="${esc(i.code)}">${esc(i.name)}</option>`).join("")}</datalist></div>
+    <div><label for="p-method">売建の方法</label><select id="p-method" name="method">${methods.map((m) => `<option value="${esc(m.id)}"${pre && pre.method === m.id ? " selected" : ""}>${esc(m.label)}</option>`).join("")}</select></div>
+    <div><label for="p-date">約定日</label><input id="p-date" name="date" type="date" required value="${defDate}"></div>
+    <div><label for="p-price">約定単価（円）</label><input id="p-price" name="price" type="number" min="0" step="any" value="${item && item.price != null ? item.price : ""}"></div>
+    <div><label for="p-shares">株数</label><input id="p-shares" name="shares" type="number" min="1" step="1" value="${item ? item.shares : 100}"></div>
+    <div><label for="p-record">権利確定日</label><input id="p-record" name="record" type="date" value="${esc((pre && pre.record) || "")}"><div class="hint">空欄なら銘柄の登録から自動</div></div>
+  </div>${foot("記録する")}`, async (fd) => {
+    const code = YC.normalizeCode(val(fd, "code"));
+    const it = d.items.find((i) => i.code === code);
+    const m = YC.methodById(s, val(fd, "method"));
+    const entry = val(fd, "date");
+    if (!code || !m || !entry) throw new Error("銘柄コード・方法・約定日を入れてください");
+    if (!cal.isBiz(entry)) throw new Error(`${YC.fmtDate(entry)} は休場日です。約定した日を入れてください`);
+    let rd;
+    if (val(fd, "record")) rd = cal.rights(val(fd, "record"));
+    else if (it) { rd = YC.upcomingRights(it, entry, cal).filter((x) => x.last >= entry)[0]; if (!rd) throw new Error("次の権利日が見つかりません。権利確定日を入れてください"); }
+    else throw new Error("登録していない銘柄は権利確定日を入れてください");
+    if (entry > rd.last) throw new Error(`約定日が権利付最終日 ${YC.fmtDate(rd.last)} より後です。この回の権利は取れません`);
+    if (YC.isShortTerm(m) && entry < YC.shortWindowStart(cal, rd.ex, m)) throw new Error(`${m.label} で ${YC.fmtDate(entry)} に建てると、返済期日が権利落ち日より前になります`);
+    const price = numOrNull(fd, "price");
+    if (!(price > 0)) throw new Error("約定単価を入れてください");
+    const shares = numOrNull(fd, "shares") || 100;
+    if (d.positions.some((p) => p.code === code && p.record_date === rd.record && p.status === "保有中")) throw new Error("同じ銘柄・同じ権利日の保有中の建玉がすでにあります");
+    const no = d.positions.reduce((a, p) => Math.max(a, p.no || 0), 0) + 1;
+    await put("p", { no, code, name: it ? it.name : code, record_date: rd.record, method_id: m.id, entry_date: entry, shares, price, status: "保有中", close_date: null, received_date: null });
+    const due = YC.isShortTerm(m) ? YC.shortDueDate(cal, entry, m) : null;
+    toast(`記録しました。現渡しは ${YC.fmtDate(rd.ex)}${due ? `、返済期日は ${YC.fmtDate(due)}` : ""}`);
+  });
+}
+
+function closeDialog(pos) {
+  const cal = S.result.cal, rd = cal.rights(pos.record_date), today = YC.todayISO();
+  openDialog(`<h3>現渡しを記録</h3><p>#${esc(pos.no)} ${esc(pos.code)} ${esc(pos.name)}（権利落ち日 ${esc(YC.fmtDate(rd.ex))}）</p>
+    <div><label for="c-date">現渡しした日</label><input id="c-date" name="date" type="date" required value="${today < rd.ex ? rd.ex : today}"></div>
+    <label class="chk"><input type="checkbox" name="force"> 権利付最終日以前でも記録する（本当にその日に現渡しした場合）</label>${foot("記録する")}`, async (fd) => {
+    const day = val(fd, "date");
+    if (day <= rd.last && fd.get("force") !== "on") throw new Error(`${YC.fmtDate(day)} は権利付最終日（${YC.fmtDate(rd.last)}）以前です。この日に現渡しすると権利がなくなります`);
+    await put("p", Object.assign({}, pos, { status: "現渡し済", close_date: day }));
+    toast("現渡しを記録しました。優待が届いたら「優待が届いた」で記録します");
+  });
+}
+
+function recvDialog(pos) {
+  const d = D(), it = d.items.find((i) => i.code === pos.code);
+  openDialog(`<h3>優待が届いた</h3><p>#${esc(pos.no)} ${esc(pos.code)} ${esc(pos.name)}</p><div class="form">
+    <div><label for="r-value">評価額（受け取った時の時価・円）</label><input id="r-value" name="value" type="number" min="0" required value="${it ? it.benefit_value : ""}"><div class="hint">金券は額面、商品は通常の販売価格など。すぐ売ったなら売却額</div></div>
+    <div><label for="r-sold">売却額（売った場合・円）</label><input id="r-sold" name="sold" type="number" min="0"></div>
+    <div><label for="r-date">受取日</label><input id="r-date" name="date" type="date" required value="${YC.todayISO()}"></div>
+    <div><label for="r-benefit">優待内容</label><input id="r-benefit" name="benefit" value="${esc(it ? it.benefit : "")}"></div>
+  </div>${foot("記録する")}`, async (fd) => {
+    const value = numOrNull(fd, "value");
+    if (value == null) throw new Error("評価額を入れてください");
+    const s = d.settings, cal = S.result.cal, m = YC.methodById(s, pos.method_id);
+    let lending = null, commission = null;
+    if (m) {
+      const rd = cal.rights(pos.record_date);
+      const probe = { code: pos.code, name: pos.name, record_months: [Number(pos.record_date.slice(5, 7))], shares: pos.shares, price: pos.price, benefit_value: value, resale_value: null, dividend: it ? it.dividend || 0 : 0, taishaku: true };
+      const q = YC.quote(probe, rd, m, pos.entry_date <= rd.last ? pos.entry_date : rd.last, cal, s);
+      lending = q.lendingFee; commission = q.commissions;
+    }
+    const div = Math.round(((it && it.dividend) || 0) * pos.shares);
+    await put("e", { received: val(fd, "date"), code: pos.code, name: pos.name, benefit: val(fd, "benefit"), value: Math.trunc(value),
+      sold: numOrNull(fd, "sold"), lending, gyakuhibu: 0, commission, dividend: div || null, adjustment: div ? Math.round(div * (m ? YC.adjRate(m) : 1)) : null,
+      memo: `建玉#${pos.no}から記録（貸株料・配当は見込み値）`, position_id: pos.id });
+    await put("p", Object.assign({}, pos, { status: "受取済", received_date: val(fd, "date") }));
+    toast("申告メモに追加しました。貸株料などは取引報告書の値で直してください");
+  });
+}
+
+function recDialog(rec) {
+  const x = rec || { received: YC.todayISO(), code: "", name: "", benefit: "", value: null, sold: null, lending: null, gyakuhibu: null, commission: null, dividend: null, adjustment: null, memo: "" };
+  const v = (n) => (n == null ? "" : n);
+  openDialog(`<h3>${rec ? "記録を編集" : "優待の記録を追加"}</h3><div class="form">
+    <div><label for="e-date">受取日</label><input id="e-date" name="received" type="date" required value="${esc(x.received)}"></div>
+    <div><label for="e-code">銘柄コード</label><input id="e-code" name="code" required value="${esc(x.code)}"></div>
+    <div><label for="e-name">銘柄名</label><input id="e-name" name="name" value="${esc(x.name)}"></div>
+    <div><label for="e-benefit">優待内容</label><input id="e-benefit" name="benefit" value="${esc(x.benefit)}"></div>
+    <div><label for="e-value">評価額（円）</label><input id="e-value" name="value" type="number" min="0" value="${v(x.value)}"></div>
+    <div><label for="e-sold">売却額（円）</label><input id="e-sold" name="sold" type="number" min="0" value="${v(x.sold)}"></div>
+    <div><label for="e-lend">貸株料（円）</label><input id="e-lend" name="lending" type="number" min="0" value="${v(x.lending)}"></div>
+    <div><label for="e-gyaku">逆日歩（円）</label><input id="e-gyaku" name="gyakuhibu" type="number" min="0" value="${v(x.gyakuhibu)}"></div>
+    <div><label for="e-com">手数料（円）</label><input id="e-com" name="commission" type="number" min="0" value="${v(x.commission)}"></div>
+    <div><label for="e-div">受取配当・税引前（円）</label><input id="e-div" name="dividend" type="number" min="0" value="${v(x.dividend)}"></div>
+    <div><label for="e-adj">配当落調整金（円）</label><input id="e-adj" name="adjustment" type="number" min="0" value="${v(x.adjustment)}"></div>
+    <div><label for="e-memo">メモ</label><input id="e-memo" name="memo" value="${esc(x.memo)}"></div>
+  </div>${foot("保存")}`, async (fd) => {
+    if (!val(fd, "received") || !val(fd, "code")) throw new Error("受取日と銘柄コードを入れてください");
+    const n = (k) => numOrNull(fd, k);
+    await put("e", Object.assign({}, rec || {}, { received: val(fd, "received"), code: YC.normalizeCode(val(fd, "code")), name: val(fd, "name"), benefit: val(fd, "benefit"),
+      value: n("value") || 0, sold: n("sold"), lending: n("lending"), gyakuhibu: n("gyakuhibu"), commission: n("commission"), dividend: n("dividend"), adjustment: n("adjustment"), memo: val(fd, "memo") }));
+  });
+}
+
+function confirmDialog(text, label, fn) {
+  openDialog(`<h3>確認</h3><p>${esc(text)}</p>${foot(label)}`, async () => { await fn(); });
+}
+
+function decodeFile(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { return new TextDecoder("shift_jis").decode(buf); }
+}
+function importDialog() {
+  openDialog(`<h3>CSVを読み込む</h3><p class="small">ツール（Python版）の mydata/watchlist.csv や、同じ列のExcelのCSVを読み込めます（UTF-8 と Shift_JIS に対応）。</p>
+    <div><label for="x-file">ファイル</label><input id="x-file" type="file" accept=".csv,text/csv"></div>
+    <div style="margin-top:10px"><label for="x-text">または貼り付け</label><textarea id="x-text" name="text" placeholder="コード,銘柄名,権利月,..."></textarea></div>
+    <p class="small muted" id="x-preview"></p>${foot("追加する")}`, async (fd) => {
+    const { items, errors } = YC.parseWatchlistCSV(val(fd, "text"));
+    if (!items.length) throw new Error(errors.length ? errors.join("\n") : "読み込める行がありません");
+    const d = D();
+    for (const it of items) {
+      const existing = d.items.find((x) => x.code === it.code && x.record_months.join() === it.record_months.join());
+      await put("w", Object.assign({}, existing || {}, it, { id: existing ? existing.id : undefined }));
+    }
+    toast(`${items.length}銘柄を読み込みました${errors.length ? `（読めなかった行 ${errors.length}件）` : ""}`);
+  });
+  const ta = $("#x-text"), pv = $("#x-preview");
+  const preview = () => { const r = YC.parseWatchlistCSV(ta.value); pv.textContent = ta.value.trim() ? `読み込める銘柄 ${r.items.length}件${r.errors.length ? ` ／ 読めない行: ${r.errors.join(" ／ ")}` : ""}` : ""; };
+  ta.addEventListener("input", preview);
+  $("#x-file").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; ta.value = decodeFile(await f.arrayBuffer()); preview(); });
+}
+
+// ---------- ダウンロード ----------
+async function save(filename, data) {
+  if (!S.dl) return;
+  try { await S.dl.save({ filename, data }); }
+  catch (e) { if (e && e.code !== "declined") toast(e.code === "rate_limited" ? "少し待ってからもう一度お試しください" : "保存できませんでした"); }
+}
+function planCSV(r) {
+  const head = ["判定", "状態", "コード", "銘柄", "権利確定日", "権利付最終日", "権利落ち日", "方法", "エントリー目安日", "見込み利益", "必要資金"];
+  const lines = [head.join(",")];
+  for (const p of r.plans) {
+    const q = YC.recOf(p), mp = p.best || p.reference;
+    lines.push([q ? "候補" : r.today > p.rights.last ? "現渡し待ち" : "見送り", p.phase, p.item.code, p.item.name, p.rights.record, p.rights.last, p.rights.ex,
+      mp ? mp.method.label : "", q ? q.entry : "", q ? q.netExpected : "", p.capital].map(YC.csvCell).join(","));
+  }
+  return "\ufeff" + lines.join("\n") + "\n";
+}
+function taxMemo(year) {
+  const t = YC.taxSummary(D().records, year);
+  const rows = t.rows.map((x) => `| ${x.received} | ${x.code} | ${x.name} | ${x.benefit} | ${YC.incomeOf(x).toLocaleString()} | ${x.sold == null ? "" : x.sold.toLocaleString()} |`).join("\n");
+  return `# ${year}年分 優待クロス 確定申告メモ\n\n| 受取日 | コード | 銘柄 | 優待内容 | 評価額(収入) | 売却額 |\n|---|---|---|---|---:|---:|\n${rows}\n\n- 雑所得（その他）の収入金額: ${t.income.toLocaleString()}円\n- 必要経費: 0円として集計（クロス費用は株の譲渡損益側で処理済みとする一般的な考え方）\n- 参考）クロス費用 ${t.crossCost.toLocaleString()}円 ／ 受取配当 ${t.dividend.toLocaleString()}円 ／ 配当落調整金 ${t.adjustment.toLocaleString()}円\n${t.cautions.map((c) => `- 要確認: ${c}`).join("\n")}\n\nこの集計は目安です。最終判断は税務署・税理士に確認してください。\n`;
+}
+
+// ---------- 操作 ----------
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const d = D(), act = b.dataset.act;
+  if (act === "add-item") itemDialog(null);
+  else if (act === "demo") { S.demo = sampleData(); render(); }
+  else if (act === "go") location.hash = b.dataset.to;
+  else if (act === "edit-item") itemDialog(d.items.find((x) => x.id === b.dataset.id));
+  else if (act === "del-item") { const it = d.items.find((x) => x.id === b.dataset.id); confirmDialog(`${it.code} ${it.name} を削除しますか？`, "削除する", () => remove("w", it.id)); }
+  else if (act === "open-pos") posDialog({ code: b.dataset.code, method: b.dataset.method, record: b.dataset.record });
+  else if (act === "close-pos") closeDialog(d.positions.find((x) => x.id === b.dataset.id));
+  else if (act === "recv-pos") recvDialog(d.positions.find((x) => x.id === b.dataset.id));
+  else if (act === "del-pos") { const p = d.positions.find((x) => x.id === b.dataset.id); confirmDialog(`建玉 #${p.no} ${p.code} の記録を削除しますか？（証券会社の建玉は変わりません）`, "削除する", () => remove("p", p.id)); }
+  else if (act === "edit-rec") recDialog(d.records.find((x) => x.id === b.dataset.id));
+  else if (act === "del-rec") { const x = d.records.find((y) => y.id === b.dataset.id); confirmDialog(`${x.received} ${x.code} の記録を削除しますか？`, "削除する", () => remove("e", x.id)); }
+  else if (act === "toggle") { const k = b.dataset.key; if (S.open.has(k)) S.open.delete(k); else S.open.add(k); renderPlan(S.result); }
+  else if (act === "rates-today") { d.settings.rates_checked_on = YC.todayISO(); saveSettings(); toast("料率を確認した日を更新しました"); }
+  else if (act === "reset-settings") confirmDialog("設定を初期値に戻しますか？", "戻す", () => { const keep = d.settings.capital_budget_yen; Object.assign(d.settings, appDefaults(), { capital_budget_yen: keep }); saveSettings(); });
+  else if (act === "dl-plan") save(`plan_${S.result.today.replace(/-/g, "")}.csv`, planCSV(S.result));
+});
+$("#b-add-item").onclick = () => itemDialog(null);
+$("#b-add-pos").onclick = () => posDialog(null);
+$("#b-add-rec").onclick = () => recDialog(null);
+$("#b-import").onclick = () => importDialog();
+$("#b-export").onclick = () => save("watchlist.csv", "\ufeff" + YC.watchlistToCSV(D().items));
+$("#b-ics").onclick = () => save("yutai_cross.ics", YC.renderICS(S.result));
+$("#b-memo").onclick = () => { const y = Number($("#f-year").value); save(`tax_${y}.md`, taxMemo(y)); };
+$("#f-year").onchange = () => renderTax();
+$("#f-monthend").onchange = () => renderCal(S.result);
+$("#f-budget").onchange = (e) => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); D().settings.capital_budget_yen = v; saveSettings(); };
+$("#f-horizon").onchange = (e) => { D().settings.horizon_days = Number(e.target.value); saveSettings(); };
+$("#setup-body").addEventListener("change", (e) => {
+  const t = e.target, s = D().settings;
+  const read = () => (t.type === "checkbox" ? t.checked : t.dataset.pct != null ? Math.max(0, Number(t.value) || 0) / 100 : t.type === "number" ? Math.max(0, Number(t.value) || 0) : t.value);
+  if (t.dataset.s) {
+    if (t.dataset.s === "exclude_codes") s.exclude_codes = t.value.split(/[,、\s]+/).map(YC.normalizeCode).filter(Boolean);
+    else s[t.dataset.s] = read();
+  } else if (t.dataset.m != null) {
+    const m = s.methods[Number(t.dataset.m)];
+    let v = read();
+    if (t.dataset.f === "max_hold_days") v = Math.max(1, Math.round(v) || 1);
+    m[t.dataset.f] = v;
+  } else return;
+  saveSettings();
+  t.blur && setTimeout(() => {}, 0);
+});
+
+// ---------- サンプル ----------
+function sampleData() {
+  // 今日から見て「今夜注文するもの」「締め切りが近いもの」「現渡しするもの」が出るように日付を作る（銘柄はすべて架空）
+  const cal = YC.makeCalendar([], 2), t = YC.todayISO(), base0 = cal.onOrAfter(t);
+  const [, m] = YC.ymd(t);
+  const mo = (k) => ((m - 1 + k) % 12) + 1;
+  const a = mo(1), b = mo(2);
+  const at = (iso) => ({ record_months: [YC.ymd(iso)[1]], record_day: String(YC.ymd(iso)[2]) });
+  const r1 = cal.add(base0, 10), r2 = cal.add(base0, 3), r3 = cal.add(base0, 2);
+  const base = { record_day: "末", shares: 100, resale_value: null, dividend: 0, taishaku: true, ippan_brokers: null, long_term: "", popularity: "", gyakuhibu_est: null, gyakuhibu_worst: null, crossed: false, memo: "", enabled: true, notes: [] };
+  const mk = (o) => Object.assign({}, base, o, { id: `w-${o.code}`, created: 0 });
+  const s = appDefaults({ horizon_days: 90 });
+  const items = [
+    mk(Object.assign({ code: "D001", name: "（例）さくらフーズ", price: 1850, benefit: "自社製品詰め合わせ3000円相当", benefit_value: 3000, resale_value: 1800, dividend: 15, ippan_brokers: ["sbi_short"], popularity: "高" }, at(r1))),
+    mk(Object.assign({ code: "D002", name: "（例）みなとドラッグ", price: 2400, benefit: "QUOカード1000円", benefit_value: 1000, resale_value: 950, dividend: 20, ippan_brokers: ["sbi_short"], popularity: "低" }, at(r2))),
+    mk(Object.assign({ code: "D008", name: "（例）あおぞら食品", price: 1500, benefit: "お米券2kg分", benefit_value: 1100, resale_value: 1000, ippan_brokers: ["sbi_short"], popularity: "中" }, at(r3))),
+    mk({ code: "D003", name: "（例）つばさ航空", record_months: [b, mo(8)], price: 5200, benefit: "株主割引券1枚", benefit_value: 1500, resale_value: 2500, dividend: 50, popularity: "高" }),
+    mk({ code: "D004", name: "（例）こもれび化粧品", record_months: [b], price: 1200, benefit: "自社化粧品3000円相当", benefit_value: 3000, resale_value: 1500, dividend: 12, ippan_brokers: ["sbi_short", "sbi_long"], popularity: "中" }),
+    mk({ code: "D005", name: "（例）ほしぞらレジャー", record_months: [a], shares: 500, price: 700, benefit: "レジャー施設優待券", benefit_value: 2000, resale_value: 1200, dividend: 5, ippan_brokers: ["sbi_short", "sbi_long"], popularity: "中" }),
+    mk({ code: "D006", name: "（例）いずみ銀行", record_months: [b], price: 4500, benefit: "オリジナルカレンダー", benefit_value: 300, resale_value: 0, dividend: 40, ippan_brokers: ["sbi_short"], popularity: "低" }),
+  ];
+  const positions = [{ id: "p-demo", no: 1, code: "D008", name: "（例）あおぞら食品", record_date: cal.rights(r3).record, method_id: "sbi_short",
+    entry_date: cal.add(base0, -8), shares: 100, price: 1500, status: "保有中", close_date: null, received_date: null, created: 0 }];
+  return { settings: s, items, positions, records: [] };
+}
+
+// ---------- 起動 ----------
+route();
+render();
+(async () => {
+  const use = window.claude && window.claude.use ? window.claude.use : null;
+  if (!use) { S.mode = "local"; render(); return; }
+  use("downloads").then((dl) => { S.dl = dl; render(); }).catch(() => {});
+  const [db, user] = await Promise.all([use("db").catch(() => null), use("user").catch(() => null)]);
+  const uid = user ? await user.id() : null;
+  if (!db || !uid) { S.mode = "local"; render(); return; }
+  S.col = db.collection(`data/users/${uid}`);
+  const timer = setTimeout(() => { if (S.mode === "loading") { S.mode = "slow"; render(); } }, 10000);
+  S.col.onSnapshot((snap) => {
+    const items = [], positions = [], records = [];
+    let settings = null;
+    for (const doc of snap.docs) {
+      const v = Object.assign({}, doc.data(), { id: doc.id });
+      if (doc.id === "settings") settings = v;
+      else if (doc.id.startsWith("w-")) items.push(v);
+      else if (doc.id.startsWith("p-")) positions.push(v);
+      else if (doc.id.startsWith("e-")) records.push(v);
+    }
+    items.sort((p, q) => (p.created || 0) - (q.created || 0));
+    S.items = items.map((x) => Object.assign({ notes: [], enabled: true }, x));
+    S.positions = positions;
+    S.records = records;
+    if (settings) { delete settings.id; S.settings = appDefaults(settings); }
+    if (!snap.metadata.fromCache) { clearTimeout(timer); S.mode = "db"; }
+    else if (S.mode === "loading") S.mode = "db";
+    render();
+  }, () => { clearTimeout(timer); S.mode = "local"; render(); });
+})();
+}
+</script>

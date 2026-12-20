@@ -6,6 +6,7 @@
 - マンガ：[docs/manga/yutai_cross_manga.html](docs/manga/yutai_cross_manga.html)（全8話。まず全体像をつかむ）
 - 講座：[docs/course/README.md](docs/course/README.md)（全10回＋チェックリスト）
 - ツール：`yutai_cross/`（Python 3.9+、追加ライブラリ不要）
+- 画面版：[docs/app/yutai_cross_app.html](docs/app/yutai_cross_app.html)＋`core.js`（ブラウザで動く帳簿。SBI証券の画面に合わせた「いつ・どの画面で・何を入力するか」の手順つき。計算はツールと同じ）
 
 > **免責事項**：本リポジトリの内容とツールの出力は、作成者が個人的に調べた情報と試算であり、正確性・完全性を保証しません。特定の銘柄・証券会社・取引を推奨・勧誘するものではなく、投資助言ではありません。利用により生じた損失について責任を負いません。記載の証券会社や Yahoo 等とは関係がありません。料率・ルールは2026年9月時点の調査に基づく初期値です。発注前に必ず証券会社・会社IRで最新情報を確認し、投資の最終判断はご自身で行ってください。
 
