@@ -1,5 +1,5 @@
 <title>優待クロス帳</title>
-<meta name="claude:search" content="株主優待クロス取引（つなぎ売り）を計画して記録する管理ツール。優待銘柄を登録すると、いつ・どの証券会社でクロスし、いつ現渡しするかの目安と見込み利益を計算し、建てた建玉、受け取った優待、確定申告用の集計まで管理できる。青い帯の見出しの下に、今日・候補・銘柄・建玉・カレンダー・申告・設定のタブが並ぶ家計簿のような画面。">
+<meta name="claude:search" content="株主優待クロス取引（つなぎ売り）を計画して記録する管理ツール。権利月を選ぶと Claude がネットで優待銘柄を調べて見込み利益つきで並べ、選んだ銘柄を登録すると、いつ・どの証券会社でクロスし、いつ現渡しするかの目安と見込み利益を計算し、建てた建玉、受け取った優待、確定申告用の集計まで管理できる。青い帯の見出しの下に、今日・探す・候補・銘柄・建玉・カレンダー・申告・設定のタブが並ぶ家計簿のような画面。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -89,6 +89,10 @@ ul.sched li{display:grid;grid-template-columns:8.5em auto minmax(0,1fr);gap:4px 
 .meta span{white-space:nowrap}.meta em{font-style:normal;color:var(--muted);margin-right:4px}
 .tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .tag.warn{background:var(--warn-soft);color:var(--warn)}
+.card .head .chk{min-height:0;margin:0;gap:10px;font-weight:700;font-size:17px;align-items:flex-start}
+.card .head .chk input{margin-top:3px;flex:none}
+.card .profit.no{color:var(--muted);font-size:18px}
+.card a{color:var(--accent)}
 .detail{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:14px}
 .detail ol{padding-left:1.3em;margin:6px 0}
 .scrollx{overflow-x:auto}
@@ -139,7 +143,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 </header>
 <nav class="tabs pad" aria-label="画面">
   <div class="wrap row" id="tabs">
-    <a href="#today">今日</a><a href="#plan">候補</a><a href="#watch">銘柄</a><a href="#pos">建玉</a><a href="#cal">カレンダー</a><a href="#tax">申告</a><a href="#setup">設定</a>
+    <a href="#today">今日</a><a href="#find">探す</a><a href="#plan">候補</a><a href="#watch">銘柄</a><a href="#pos">建玉</a><a href="#cal">カレンダー</a><a href="#tax">申告</a><a href="#setup">設定</a>
   </div>
 </nav>
 <main class="pad">
@@ -148,6 +152,28 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 
     <section id="v-today">
       <div id="today-body"><p class="muted">読み込み中…</p></div>
+    </section>
+
+    <section id="v-find" hidden>
+      <h2>優待銘柄を探す</h2>
+      <p class="lead">権利月を選んで「探す」を押すと、Claude がネットで優待銘柄を調べます。このアプリの計算で見込み利益をつけて並べるので、気になる銘柄にチェックして登録してください。登録すると「候補」と「今日」に日程と手順が出ます。</p>
+      <div class="panel soft">
+        <div class="form">
+          <div><label for="q-month">権利月</label><select id="q-month"></select></div>
+          <div><label for="q-kind">探し方</label><select id="q-kind">
+            <option value="popular">クロスで人気の銘柄</option>
+            <option value="small">少ない資金でできる銘柄（30万円くらいまで）</option>
+            <option value="cash">金券・QUOカードなど換金しやすい優待</option></select></div>
+        </div>
+        <div class="btns" style="margin-top:12px">
+          <button class="primary" id="b-find" type="button">探す</button>
+          <button id="b-find-more" type="button" hidden>さらに探す</button>
+          <button id="b-find-stop" type="button" hidden>止める</button>
+        </div>
+        <p class="small" id="find-status" role="status" aria-live="polite" style="margin:10px 0 0"></p>
+      </div>
+      <p class="note">ここに出る銘柄・優待内容・株価は Claude がネットで調べたもので、間違いや古い情報が混じることがあります。登録の前に「出典ページ」か会社の優待ページで確認してください。SBI証券で売れるか（在庫）は、クロスする日の手順①で確認します。探すたびに、あなたの Claude の利用枠を使います。</p>
+      <div id="find-body"></div>
     </section>
 
     <section id="v-plan" hidden>
@@ -222,7 +248,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const yen = (n) => (n == null || Number.isNaN(n) ? "-" : Math.round(n).toLocaleString("ja-JP"));
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const VIEWS = ["today", "plan", "watch", "pos", "cal", "tax", "setup"];
+const VIEWS = ["today", "find", "plan", "watch", "pos", "cal", "tax", "setup"];
 
 // SBI証券で取引する前提の初期値（楽天・制度信用は設定でオンにできる）
 function appDefaults(extra) {
@@ -231,7 +257,8 @@ function appDefaults(extra) {
   return s;
 }
 const S = { items: [], positions: [], records: [], settings: appDefaults(), mode: "loading",
-  demo: null, col: null, dl: null, open: new Set(), view: "today", result: null };
+  demo: null, col: null, dl: null, open: new Set(), view: "today", result: null,
+  sample: null, sampleState: "wait", sampleSearch: false };
 const D = () => S.demo || S;
 
 // ---------- 保存 ----------
@@ -316,7 +343,7 @@ function render() {
   ];
   $("#figs").innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
   renderBanner();
-  renderToday(r); renderPlan(r); renderWatch(r); renderPos(r); renderCal(r); renderTax(); renderSetup();
+  renderToday(r); renderFind(); renderPlan(r); renderWatch(r); renderPos(r); renderCal(r); renderTax(); renderSetup();
   for (const b of document.querySelectorAll("[data-dl]")) b.hidden = !S.dl;
 }
 
@@ -408,8 +435,8 @@ function renderToday(r) {
   if (S.mode === "loading" && !S.demo) { el.innerHTML = `<p class="muted">保存したデータを読み込んでいます…</p>`; return; }
   if (!d.items.length && !d.positions.length) {
     el.innerHTML = `<div class="panel empty"><strong>まだ銘柄が登録されていません</strong>
-      <p>クロスしたい優待銘柄を登録すると、「いつ・SBI証券のどの画面で・何を入力するか」を手順で表示します。</p>
-      <div class="btns" style="justify-content:center"><button class="primary" type="button" data-act="add-item">銘柄を追加</button><button type="button" data-act="demo">サンプルで試す</button></div></div>`;
+      <p>「探す」で優待銘柄を調べて選ぶか、自分で登録すると、「いつ・SBI証券のどの画面で・何を入力するか」を手順で表示します。</p>
+      <div class="btns" style="justify-content:center"><button class="primary" type="button" data-act="go" data-to="find">優待銘柄を探す</button><button type="button" data-act="add-item">自分で登録</button><button type="button" data-act="demo">サンプルで試す</button></div></div>`;
     return;
   }
   const cal = r.cal, today = r.today, nxt = cal.next(today);
@@ -520,7 +547,7 @@ function renderPlan(r) {
   hz.value = String(s.horizon_days);
   const rec = YC.recommendedPlans(r), passed = YC.passedPlans(r), settling = YC.settlingPlans(r);
   let html = rec.length ? `<div class="cards">${rec.map((p) => planCard(p, r)).join("")}</div>`
-    : `<div class="panel empty"><strong>条件を満たす候補はありません</strong><p>銘柄を登録するか、対象期間を広げてください。</p></div>`;
+    : `<div class="panel empty"><strong>条件を満たす候補はありません</strong><p>候補は、登録した銘柄の中から計算します。「探す」で優待銘柄を調べて登録するか、対象期間を広げてください。</p><div class="btns" style="justify-content:center"><button class="primary" type="button" data-act="go" data-to="find">優待銘柄を探す</button></div></div>`;
   const pk = YC.peakCapital(r);
   if (pk.peak) html += `<p style="margin-top:16px">目安どおりに建てた場合の必要資金のピーク: <strong class="num">${yen(pk.peak)}円</strong>（${esc(YC.fmtDate(pk.day))}ごろ）<br><span class="small muted">現物代金＋委託保証金（建玉の${Math.round(s.margin_rate * 100)}%、最低${yen(s.min_margin_deposit_yen)}円）。保有中の建玉を含みます。</span></p>`;
   if (passed.length) html += `<h3 style="margin-top:24px">見送り</h3><ul class="plain">${passed.map((p) => `<li><strong>${esc(p.item.code)} ${esc(p.item.name)}</strong> <span class="muted small">${Number(p.rights.record.slice(5, 7))}月権利・付最終日 ${esc(YC.shortDate(p.rights.last))}</span><br><span class="small">${esc(passedReason(p, s))}</span></li>`).join("")}</ul>`;
@@ -675,7 +702,8 @@ function itemDialog(it) {
   const x = it || { code: "", name: "", record_months: [], record_day: "末", shares: 100, price: null, benefit: "", benefit_value: null, resale_value: null, dividend: 0, taishaku: false, ippan_brokers: null, long_term: "", popularity: "", gyakuhibu_est: null, gyakuhibu_worst: null, crossed: false, memo: "", enabled: true };
   const allIppan = x.ippan_brokers == null;
   const v = (n) => (n == null ? "" : n);
-  openDialog(`<h3>${it ? "銘柄を編集" : "銘柄を追加"}</h3><div class="form">
+  const editing = !!(it && it.id);
+  openDialog(`<h3>${editing ? "銘柄を編集" : "銘柄を追加"}</h3><div class="form">
     <div><label for="i-code">銘柄コード</label><input id="i-code" name="code" required value="${esc(x.code)}" autocomplete="off"></div>
     <div><label for="i-name">銘柄名</label><input id="i-name" name="name" value="${esc(x.name)}"></div>
     <div class="full"><label>権利月</label><div class="months">${Array.from({ length: 12 }, (_, i) => `<label><input type="checkbox" name="m" value="${i + 1}"${x.record_months.includes(i + 1) ? " checked" : ""}>${i + 1}月</label>`).join("")}</div></div>
@@ -721,7 +749,7 @@ function itemDialog(it) {
       crossed: fd.get("crossed") === "on", memo: val(fd, "memo"), enabled: fd.get("enabled") === "on", notes: [],
     });
     await put("w", obj);
-    toast(it ? "銘柄を更新しました" : "銘柄を追加しました");
+    toast(editing ? "銘柄を更新しました" : "銘柄を追加しました");
   });
 }
 
@@ -873,6 +901,212 @@ function taxMemo(year) {
   return `# ${year}年分 優待クロス 確定申告メモ\n\n| 受取日 | コード | 銘柄 | 優待内容 | 評価額(収入) | 売却額 |\n|---|---|---|---|---:|---:|\n${rows}\n\n- 雑所得（その他）の収入金額: ${t.income.toLocaleString()}円\n- 必要経費: 0円として集計（クロス費用は株の譲渡損益側で処理済みとする一般的な考え方）\n- 参考）クロス費用 ${t.crossCost.toLocaleString()}円 ／ 受取配当 ${t.dividend.toLocaleString()}円 ／ 配当落調整金 ${t.adjustment.toLocaleString()}円\n${t.cautions.map((c) => `- 要確認: ${c}`).join("\n")}\n\nこの集計は目安です。最終判断は税務署・税理士に確認してください。\n`;
 }
 
+// ---------- 探す（Claude にネットで優待銘柄を調べてもらう） ----------
+const FIND_KINDS = {
+  popular: "優待クロスで人気がある銘柄（優待の金額が大きい・利回りがよい。SBI証券などで一般信用の売りができることが多いものを優先）",
+  small: "株価×必要株数がおおむね30万円以下で、少ない資金でクロスできる銘柄",
+  cash: "QUOカード・ギフトカード・お米券・カタログギフトなど、金券や換金しやすい優待の銘柄",
+};
+const F = { rows: [], y: 0, m: 0, kind: "popular", at: 0, web: false, busy: false, ctl: null, sel: new Set(), tick: null, monthsKey: "" };
+try {
+  const saved = JSON.parse(localStorage.getItem("yc-find") || "null");
+  if (saved && Array.isArray(saved.rows) && saved.m) Object.assign(F, { y: saved.y, m: saved.m, kind: saved.kind || "popular", at: saved.at || 0, web: !!saved.web,
+    rows: saved.rows.map((x) => cleanFound(x, saved.m)).filter(Boolean) });
+} catch (e) { /* 前回の結果がなくても動く */ }
+function saveFind() {
+  try { localStorage.setItem("yc-find", JSON.stringify({ y: F.y, m: F.m, kind: F.kind, at: F.at, web: F.web, rows: F.rows })); } catch (e) { /* 保存できなくても動く */ }
+}
+function findMonths() {
+  const s = D().settings, cal = YC.makeCalendar(s.extra_market_holidays, s.settlement_days), t = YC.todayISO();
+  let [y, m] = YC.ymd(t);
+  const out = [];
+  for (let i = 0; out.length < 6 && i < 8; i++) {
+    const rd = cal.rights(YC.recordDateFor(y, m, "末"));
+    if (rd.last >= t) out.push({ y, m, last: rd.last });
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+}
+// Claude の答えは外から来たデータとして扱い、形を確かめてから使う
+function cleanFound(x, month) {
+  if (!x || typeof x !== "object") return null;
+  const code = YC.normalizeCode(x.code);
+  if (!/^[0-9][0-9A-Z]{3}$/.test(code)) return null;
+  const num = (v) => { if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? v : null; try { const n = YC.toNumber(v); return n != null && n >= 0 ? n : null; } catch (e) { return null; } };
+  const str = (v, n) => YC.nfkc(v).slice(0, n);
+  let months = Array.isArray(x.record_months) ? [...new Set(x.record_months.map((v) => Math.trunc(Number(v))).filter((v) => v >= 1 && v <= 12))].sort((a, b) => a - b) : [];
+  if (!months.length) months = [month];
+  if (!months.includes(month)) return null;
+  let day = YC.nfkc(x.record_day == null ? "末" : x.record_day).replace(/日$/, "");
+  if (/^\d+$/.test(day) && Number(day) >= 1 && Number(day) <= 31) day = String(Number(day)); else day = "末";
+  const bv = num(x.benefit_value), src = String(x.source || "").trim();
+  return { code, name: str(x.name, 60) || code, record_months: months, record_day: day, shares: Math.trunc(num(x.shares) || 0) || 100,
+    benefit: str(x.benefit, 100), benefit_value: bv == null ? null : Math.trunc(bv), long_term: str(x.long_term, 80),
+    price: num(x.price) || null, dividend: num(x.dividend) || 0, note: str(x.note, 80),
+    source: /^https:\/\/[^\s"'<>]+$/.test(src) ? src.slice(0, 500) : "" };
+}
+function itemFromFound(f) {
+  return { code: f.code, name: f.name, record_months: f.record_months.slice(), record_day: f.record_day, shares: f.shares, price: f.price,
+    benefit: f.benefit, benefit_value: f.benefit_value, resale_value: null, dividend: f.dividend, taishaku: false, ippan_brokers: null,
+    long_term: f.long_term, popularity: "", gyakuhibu_est: null, gyakuhibu_worst: null, crossed: false, enabled: true, notes: [],
+    memo: `「探す」で登録（内容は要確認）${f.source ? "　出典: " + f.source : ""}` };
+}
+function estimateFound(f) {
+  if (f.price == null || f.benefit_value == null) return null;
+  const s = Object.assign({}, D().settings, { horizon_days: 400, capital_budget_yen: 0, exclude_codes: [] });
+  try {
+    const r = YC.buildPlan([Object.assign(itemFromFound(f), { record_months: [F.m] })], YC.todayISO(), s, [], {});
+    const p = r.plans[0];
+    if (!p) return null;
+    const q = YC.recOf(p), mp = p.best || p.reference;
+    return { last: p.rights.last, ok: !!q, net: q ? q.netExpected : mp ? YC.decisionNet(mp.cheapest, s) : null,
+      method: mp ? mp.method.label : "", capital: p.capital, entry: q ? q.entry : null, reason: q ? "" : passedReason(p, s) };
+  } catch (e) { return null; }
+}
+function findPrompt(y, m, kind, skip) {
+  return `日本株の株主優待について、ネットで最新の情報を確認してから答えてください。
+${y}年${m}月に権利確定日（権利日）がある株主優待銘柄の中から、${FIND_KINDS[kind] || FIND_KINDS.popular}を最大12件選んでください。
+
+守ること:
+- 優待の廃止・休止・内容変更（改悪）が発表されている銘柄は外す。
+- 会社の公式IRページなど信頼できるページで確認し、そのURLを source に入れる。
+- わからない値は null にし、推測で埋めない。${skip.length ? `\n- 次の証券コードはすでに一覧にあるので外す: ${skip.join(", ")}` : ""}
+
+返事は次の形のJSON配列だけにしてください（前後の説明は不要）:
+[{"code":"証券コード4桁","name":"会社名","record_months":[権利確定月の数字。年2回なら両方],"record_day":"末 または 日付の数字","shares":優待をもらえる最低株数,"benefit":"その株数でもらえる優待の内容","benefit_value":優待の金額換算（円の数字）,"long_term":"長期保有の条件（なければ空文字）","price":最近の株価（円の数字・だいたい）,"dividend":その権利月の1株あたり配当予想（円の数字）,"source":"確認したページのURL","note":"クロスするときの注意（20字くらい。なければ空文字）"}]`;
+}
+function findStatus(text, warn) {
+  const el = $("#find-status");
+  el.textContent = text || "";
+  el.style.color = warn ? "var(--warn)" : "";
+}
+function findErrorText(e) {
+  const c = e && e.code;
+  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(c)) {
+    S.sampleState = "off";
+    return "このページから Claude に調べてもらうことが許可されていないため、使えません。会社の優待ページを見て「銘柄」タブから登録できます。";
+  }
+  if (c === "rate_limited") return e.reason === "usage_limit" ? "Claude の利用上限に達しています。時間をおいてからもう一度押してください。" : "呼び出しが重なっています。少し待ってからもう一度押してください。";
+  if (c === "session_expired") return "claude.ai のログインが切れています。ログインし直してから押してください。";
+  if (c === "invalid_json" || c === "empty_completion") return "うまく一覧にできませんでした。もう一度押してみてください。";
+  if (c === "refused") return "この条件では調べられませんでした。探し方を変えてみてください。";
+  return "通信に失敗しました。もう一度押してみてください。";
+}
+async function runFind(more) {
+  if (F.busy || !S.sample) return;
+  const [y, m] = $("#q-month").value.split("-").map(Number), kind = $("#q-kind").value;
+  if (!y || !m) return;
+  const same = F.y === y && F.m === m && F.kind === kind;
+  const skip = more && same ? F.rows.map((r) => r.code) : [];
+  F.busy = true; F.ctl = new AbortController();
+  const t0 = Date.now();
+  let found = 0;
+  const show = () => findStatus(`Claude が調べています…（${Math.round((Date.now() - t0) / 1000)}秒${found ? `・${found}件見つかりました` : ""}）　1〜2分かかることがあります`);
+  show(); F.tick = setInterval(show, 1000);
+  $("#b-find").disabled = true; $("#b-find-more").disabled = true; $("#b-find-stop").hidden = false;
+  try {
+    const opts = { signal: F.ctl.signal, onText: ({ text }) => { found = (text.match(/"code"/g) || []).length; } };
+    if (S.sampleSearch) opts.webSearch = true;
+    const data = await S.sample.json(findPrompt(y, m, kind, skip), opts);
+    const arr = Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : [];
+    const rows = [];
+    for (const x of arr) { const f = cleanFound(x, m); if (f && !rows.some((r) => r.code === f.code)) rows.push(f); }
+    const ex = new Set(D().settings.exclude_codes), shown = (list) => list.filter((f) => !ex.has(f.code)).length;
+    if (more && same) { const add = rows.filter((f) => !F.rows.some((r) => r.code === f.code)); F.rows = F.rows.concat(add); findStatus(`${shown(add)}件追加しました。`); }
+    else { F.rows = rows; F.sel.clear(); findStatus(shown(rows) ? `${shown(rows)}件見つかりました。チェックして登録してください。` : "条件に合う銘柄が見つかりませんでした。探し方を変えてみてください。"); }
+    Object.assign(F, { y, m, kind, at: Date.now(), web: !!S.sampleSearch });
+    saveFind();
+  } catch (e) {
+    if (e && e.code === "cancelled") findStatus("止めました。");
+    else findStatus(findErrorText(e), true);
+  } finally {
+    clearInterval(F.tick); F.busy = false; F.ctl = null;
+    renderFind();
+  }
+}
+function renderFind() {
+  const sel = $("#q-month"), months = findMonths(), key = months.map((o) => `${o.y}-${o.m}`).join(",");
+  if (F.monthsKey !== key) {
+    const cur = sel.value || (F.m ? `${F.y}-${F.m}` : "");
+    sel.innerHTML = months.map((o) => `<option value="${o.y}-${o.m}">${o.y}年${o.m}月（権利付最終日 ${esc(YC.shortDate(o.last))}）</option>`).join("");
+    if (months.some((o) => `${o.y}-${o.m}` === cur)) sel.value = cur;
+    if (F.kind && !sel.dataset.kindSet) { $("#q-kind").value = F.kind; sel.dataset.kindSet = "1"; }
+    F.monthsKey = key;
+  }
+  const off = S.sampleState === "off", waiting = S.sampleState === "wait";
+  $("#b-find").disabled = F.busy || off || waiting;
+  $("#b-find-stop").hidden = !F.busy;
+  $("#b-find-more").hidden = !F.rows.length || off;
+  $("#b-find-more").disabled = F.busy;
+  if (!F.busy) {
+    const st = $("#find-status").textContent;
+    if (off && (!st || st === "準備しています…")) findStatus("この表示では Claude に調べてもらう機能が使えません（claude.ai にログインして開き、Claude の利用を許可すると使えます）。会社の優待ページを見て「銘柄」タブから登録できます。", true);
+    else if (waiting) findStatus("準備しています…");
+    else if (st === "準備しています…") findStatus("");
+  }
+  const el = $("#find-body");
+  if (!F.rows.length) { el.innerHTML = ""; return; }
+  const d = D(), s = d.settings, have = new Set(d.items.map((x) => x.code)), ex = new Set(s.exclude_codes);
+  const rows = F.rows.filter((f) => !ex.has(f.code)).map((f) => ({ f, q: estimateFound(f) }));
+  const hidden = F.rows.length - rows.length;
+  rows.sort((a, b) => {
+    const ka = a.q && a.q.ok ? 0 : a.q ? 1 : 2, kb = b.q && b.q.ok ? 0 : b.q ? 1 : 2;
+    return ka - kb || ((b.q && b.q.net) || 0) - ((a.q && a.q.net) || 0);
+  });
+  for (const c of [...F.sel]) if (have.has(c) || !rows.some((x) => x.f.code === c && x.f.benefit_value != null)) F.sel.delete(c);
+  const when = F.at ? new Date(F.at) : null;
+  let html = `<h3 style="margin-top:22px">${F.y}年${F.m}月権利の銘柄（${rows.length}件）</h3>
+    <p class="small muted">${when ? `${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")} に調べた結果。` : ""}${F.web ? "" : "ネット検索が使えない状態で調べたため、情報が古い可能性が高いです。"}見込み利益は、このアプリの設定（SBIの料率など）で計算した目安です。${hidden ? `「売買しない銘柄」に入れた${hidden}件は表示していません。` : ""}</p>
+    <div class="btns" style="margin:10px 0 12px"><button class="primary" type="button" id="b-find-add" data-act="find-add"${F.sel.size ? "" : " disabled"}>チェックした銘柄を登録（${F.sel.size}件）</button></div><div class="cards">`;
+  for (const { f, q } of rows) {
+    const reg = have.has(f.code), canCheck = !reg && f.benefit_value != null;
+    const tags = [];
+    if (reg) tags.push(`<span class="tag">登録済み</span>`);
+    if (f.long_term) tags.push(`<span class="tag warn">長期保有条件: ${esc(f.long_term)}</span>`);
+    if (f.benefit_value == null) tags.push(`<span class="tag warn">優待の金額がわからない</span>`);
+    if (f.price == null) tags.push(`<span class="tag warn">株価がわからない</span>`);
+    if (q && !q.ok) tags.push(`<span class="tag warn">${esc(q.reason)}</span>`);
+    const profit = q && q.net != null ? `<span class="profit${q.ok ? "" : " no"}">${yen(q.net)}<small>円 見込み</small></span>` : `<span class="profit no">計算できません</span>`;
+    html += `<article class="card"><div class="head"><label class="chk"><input type="checkbox" data-find="${esc(f.code)}"${F.sel.has(f.code) ? " checked" : ""}${canCheck ? "" : " disabled"}><span>${esc(f.code)} ${esc(f.name)}</span></label>${profit}</div>
+      <div class="meta"><span><em>優待</em>${esc(f.benefit || "-")}</span><span><em>優待の金額</em>${f.benefit_value == null ? "-" : yen(f.benefit_value) + "円"}</span><span><em>必要株数</em>${yen(f.shares)}株</span>
+        <span><em>株価</em>${f.price == null ? "-" : yen(f.price) + "円"}</span>${q ? `<span><em>必要資金</em>${yen(q.capital)}円</span><span><em>権利付最終日</em>${esc(YC.shortDate(q.last))}</span>${q.entry ? `<span><em>クロス目安</em>${esc(YC.shortDate(q.entry))}（${esc(q.method)}）</span>` : ""}` : ""}
+        <span><em>権利月</em>${esc(f.record_months.join("・"))}月${f.record_day === "末" ? "末" : esc(f.record_day) + "日"}</span></div>
+      ${tags.length ? `<div class="btns">${tags.join("")}</div>` : ""}${f.note ? `<p class="small" style="margin:6px 0 0">${esc(f.note)}</p>` : ""}
+      <div class="btns" style="margin-top:6px">${reg ? "" : `<button type="button" class="ghost" data-act="find-edit" data-code="${esc(f.code)}">内容を直して登録</button>`}${f.source ? `<a class="small" href="${esc(f.source)}" target="_blank" rel="noopener noreferrer">出典ページ</a>` : `<span class="small muted">出典なし（会社の優待ページで確認を）</span>`}</div></article>`;
+  }
+  el.innerHTML = html + `</div>`;
+}
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (!t.dataset || !t.dataset.find) return;
+  if (t.checked) F.sel.add(t.dataset.find); else F.sel.delete(t.dataset.find);
+  const b = $("#b-find-add");
+  if (b) { b.textContent = `チェックした銘柄を登録（${F.sel.size}件）`; b.disabled = !F.sel.size; }
+});
+async function addFound(list) {
+  const d = D(), s = d.settings, today = YC.todayISO();
+  let n = 0, far = 0;
+  for (const f of list) {
+    if (d.items.some((x) => x.code === f.code) || f.benefit_value == null) continue;
+    await put("w", itemFromFound(f));
+    n += 1;
+    const q = estimateFound(f);
+    if (q) far = Math.max(far, YC.daysBetween(today, q.last));
+  }
+  F.sel.clear();
+  let extra = "";
+  if (far > s.horizon_days) {
+    s.horizon_days = [30, 60, 90, 120, 180].find((v) => v >= far) || Math.ceil(far / 30) * 30;
+    saveSettings();
+    extra = `「候補」の表示期間を${s.horizon_days}日に広げました。`;
+  }
+  render();
+  toast(`${n}銘柄を登録しました。${extra}「候補」で日程を確認できます`);
+}
+$("#b-find").onclick = () => runFind(false);
+$("#b-find-more").onclick = () => runFind(true);
+$("#b-find-stop").onclick = () => { if (F.ctl) F.ctl.abort(); };
+
 // ---------- 操作 ----------
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
@@ -892,6 +1126,8 @@ document.addEventListener("click", (e) => {
   else if (act === "toggle") { const k = b.dataset.key; if (S.open.has(k)) S.open.delete(k); else S.open.add(k); renderPlan(S.result); }
   else if (act === "rates-today") { d.settings.rates_checked_on = YC.todayISO(); saveSettings(); toast("料率を確認した日を更新しました"); }
   else if (act === "reset-settings") confirmDialog("設定を初期値に戻しますか？", "戻す", () => { const keep = d.settings.capital_budget_yen; Object.assign(d.settings, appDefaults(), { capital_budget_yen: keep }); saveSettings(); });
+  else if (act === "find-add") addFound(F.rows.filter((f) => F.sel.has(f.code)));
+  else if (act === "find-edit") { const f = F.rows.find((x) => x.code === b.dataset.code); if (f) itemDialog(itemFromFound(f)); }
   else if (act === "dl-plan") save(`plan_${S.result.today.replace(/-/g, "")}.csv`, planCSV(S.result));
 });
 $("#b-add-item").onclick = () => itemDialog(null);
@@ -952,8 +1188,13 @@ route();
 render();
 (async () => {
   const use = window.claude && window.claude.use ? window.claude.use : null;
-  if (!use) { S.mode = "local"; render(); return; }
+  if (!use) { S.mode = "local"; S.sampleState = "off"; render(); return; }
   use("downloads").then((dl) => { S.dl = dl; render(); }).catch(() => {});
+  use("sample").then(async (sm) => {
+    S.sample = sm; S.sampleState = sm ? "ok" : "off";
+    if (sm) { const lim = await sm.limits().catch(() => null); S.sampleSearch = !!(lim && lim.webSearch); }
+    renderFind();
+  }).catch(() => { S.sampleState = "off"; renderFind(); });
   const [db, user] = await Promise.all([use("db").catch(() => null), use("user").catch(() => null)]);
   const uid = user ? await user.id() : null;
   if (!db || !uid) { S.mode = "local"; render(); return; }
