@@ -99,7 +99,7 @@ ul.sched li{display:grid;grid-template-columns:8.5em auto minmax(0,1fr);gap:4px 
 .gift strong{font-size:18px;line-height:1.4}
 .gift .gv{font-size:14px;color:var(--muted);white-space:nowrap}
 .card .explain{margin:6px 0 0;font-size:14px}
-.pricefix{margin-top:8px;max-width:26em}
+.pricefix{margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .detail{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:14px}
 .detail ol{padding-left:1.3em;margin:6px 0}
 .scrollx{overflow-x:auto}
@@ -965,12 +965,14 @@ function checkFound(x, month) {
   return { f: { code, name: str(x.name, 60) || code, record_months: months, record_day: day, shares,
     benefit: str(x.benefit, 100), benefit_value: bv == null ? null : Math.trunc(bv), long_term: str(x.long_term, 80),
     price, priceUser: x.priceUser === true, dividend: num(x.dividend) || 0, note: str(x.note, 80),
+    resale_value: num(x.resale_value) == null ? null : Math.trunc(num(x.resale_value)),
+    valueRough: x.valueRough === true || /目安/.test(YC.nfkc(x.value_basis)), valueUser: x.valueUser === true,
     company: str(x.company, 40), explain: str(x.explain, 160),
     source: /^https:\/\/[^\s"'<>]+$/.test(src) ? src.slice(0, 500) : "" } };
 }
 function itemFromFound(f) {
   return { code: f.code, name: f.name, record_months: f.record_months.slice(), record_day: f.record_day, shares: f.shares, price: f.price,
-    benefit: f.benefit, benefit_value: f.benefit_value, resale_value: null, dividend: f.dividend, taishaku: false, ippan_brokers: null,
+    benefit: f.benefit, benefit_value: f.benefit_value, resale_value: f.resale_value == null ? null : f.resale_value, dividend: f.dividend, taishaku: false, ippan_brokers: null,
     long_term: f.long_term, popularity: "", gyakuhibu_est: null, gyakuhibu_worst: null, crossed: false, enabled: true, notes: [],
     memo: `「探す」で登録（内容は要確認）${f.explain ? "　" + f.explain : ""}${f.source ? "　出典: " + f.source : ""}` };
 }
@@ -994,11 +996,12 @@ ${y}年${m}月に権利確定日（権利日）がある株主優待銘柄の中
 - 少なくとも10件は挙げる。1件ずつ深く調べすぎず、会社のIRページや株主優待の情報サイトで手早く確認する。
 - 優待の廃止・休止・内容変更（改悪）が発表されている銘柄は外す。
 - 見たページのURLを source に入れる。
-- 優待の内容・金額は推測で埋めない。確認しきれない値は null にする（その銘柄自体は一覧に入れてよい）。
+- 優待の内容は推測で埋めない。確認しきれない値は null にする（その銘柄自体は一覧に入れてよい）。
+- 優待の金額は、金券なら額面。額面のない物（自社製品・乗車券・割引券など）は、市販価格やネットの相場から見た目安の金額を入れる（value_basis を "目安" にする）。金額はできるだけ数字で入れる。
 - 株価はだいたいの値でよいので、できるだけ入れる（優待サイトの「最低投資金額」÷株数でもよい）。null は本当にわからないときだけ。${skip.length ? `\n- 次の証券コードはすでに一覧にあるので外す: ${skip.join(", ")}` : ""}
 
 返事は次の形のJSON配列だけにしてください（前後の説明は不要）:
-[{"code":"証券コード4桁","name":"会社名","record_months":[権利確定月の数字。年2回なら両方],"record_day":"末 または 日付の数字","shares":優待をもらえる最低株数,"company":"どんな会社か（15字くらい。例: 全国の回転寿司チェーン）","benefit":"その株数でもらえる優待の内容","explain":"優待の解説（60字くらい。何に使えるか、使える店や地域の制限、換金しやすさ）","benefit_value":優待の金額換算（円の数字）,"long_term":"長期保有の条件（なければ空文字）","price":最近の株価（円の数字・だいたいでよい）,"min_investment":優待をもらうための最低投資金額（円の数字・わかれば）,"dividend":その権利月の1株あたり配当予想（円の数字）,"source":"確認したページのURL","note":"クロスするときの注意（20字くらい。なければ空文字）"}]`;
+[{"code":"証券コード4桁","name":"会社名","record_months":[権利確定月の数字。年2回なら両方],"record_day":"末 または 日付の数字","shares":優待をもらえる最低株数,"company":"どんな会社か（15字くらい。例: 全国の回転寿司チェーン）","benefit":"その株数でもらえる優待の内容","explain":"優待の解説（60字くらい。何に使えるか、使える店や地域の制限、換金しやすさ）","benefit_value":優待の金額（円の数字。額面がなければ目安）,"value_basis":"額面 または 目安","resale_value":金券ショップやフリマで売った場合の目安（円の数字・わかれば）,"long_term":"長期保有の条件（なければ空文字）","price":最近の株価（円の数字・だいたいでよい）,"min_investment":優待をもらうための最低投資金額（円の数字・わかれば）,"dividend":その権利月の1株あたり配当予想（円の数字）,"source":"確認したページのURL","note":"クロスするときの注意（20字くらい。なければ空文字）"}]`;
 }
 function findStatus(text, warn) {
   const el = $("#find-status");
@@ -1057,39 +1060,52 @@ function busyStart(label, unit) {
   const t0 = Date.now();
   const show = () => findStatus(`${label}（${Math.round((Date.now() - t0) / 1000)}秒${F.found ? `・${F.found}${unit}` : ""}）　1〜2分かかることがあります`);
   show(); F.tick = setInterval(show, 1000);
-  for (const id of ["#b-find", "#b-find-more", "#b-find-prices"]) { const b = $(id); if (b) b.disabled = true; }
+  for (const id of ["#b-find", "#b-find-more", "#b-find-fill"]) { const b = $(id); if (b) b.disabled = true; }
   $("#b-find-stop").hidden = false;
 }
 function busyEnd() { clearInterval(F.tick); F.busy = false; F.ctl = null; renderFind(); }
-const missingPrice = () => { const ex = new Set(D().settings.exclude_codes); return F.rows.filter((f) => f.price == null && !ex.has(f.code)); };
-// 株価がわからない銘柄だけを、まとめて Claude に調べてもらう
-async function runPrices() {
+const missingRows = () => { const ex = new Set(D().settings.exclude_codes), have = new Set(D().items.map((x) => x.code));
+  return F.rows.filter((f) => (f.price == null || f.benefit_value == null) && !ex.has(f.code) && !have.has(f.code)); };
+const posNum = (v) => { let n = null; if (typeof v === "number") n = v; else { try { n = YC.toNumber(v); } catch (e) { n = null; } } return n != null && Number.isFinite(n) && n > 0 ? n : null; };
+// 株価・優待の金額がわからない銘柄だけを、まとめて Claude に調べてもらう
+async function runFill() {
   if (F.busy || !S.sample) return;
-  const miss = missingPrice().slice(0, 20);
+  const miss = missingRows().slice(0, 20);
   if (!miss.length) return;
-  busyStart(`株価を調べています…（${miss.length}件）`, "件わかりました");
+  busyStart(`わからない数字を調べています…（${miss.length}件）`, "件わかりました");
   try {
-    const prompt = `次の日本株について、直近の株価（終値・円）をネットで調べてください。だいたいの値でかまいません（株主優待の情報サイトの「最低投資金額」÷株数でもよい）。どうしてもわからないものだけ null にしてください。
+    const lines = miss.map((f) => `${f.code} ${f.name}／優待: ${f.benefit || "不明"}（${f.shares}株から）／調べるもの: ${[f.price == null ? "株価" : "", f.benefit_value == null ? "優待の金額" : ""].filter(Boolean).join("と")}`);
+    const prompt = `次の日本株について、足りない数字をネットで調べてください。
+- 株価: 直近の株価（円）。だいたいでよい（株主優待の情報サイトの「最低投資金額」÷株数でもよい）。
+- 優待の金額: 金券なら額面。額面のない物（自社製品・乗車券・割引券など）は、市販価格やネットの相場から見た目安の金額。
+- 売った場合: 金券ショップやフリマで売った場合の目安（わかれば）。
+どうしてもわからないものだけ null にしてください。
 
-${miss.map((f) => `${f.code} ${f.name}（優待は${f.shares}株から）`).join("\n")}
+${lines.join("\n")}
 
-返事は {"証券コード": 株価の数字} の形のJSONだけにしてください。例: {"1234": 1520, "5678": null}`;
-    const opts = { signal: F.ctl.signal, onText: ({ text }) => { F.found = (text.match(/"[0-9][0-9A-Z]{3}"\s*:\s*[0-9]/g) || []).length; } };
+返事は次の形のJSONだけにしてください:
+{"1234": {"price": 1520, "benefit_value": 2000, "value_basis": "目安", "resale_value": 1500}, "5678": {"price": null, "benefit_value": 1000, "value_basis": "額面", "resale_value": 950}}`;
+    const opts = { signal: F.ctl.signal, onText: ({ text }) => { F.found = (text.match(/"[0-9][0-9A-Z]{3}"\s*:/g) || []).length; } };
     if (S.sampleSearch) opts.webSearch = true;
     const data = await S.sample.json(prompt, opts);
     const map = {};
-    if (Array.isArray(data)) { for (const x of data) if (x && typeof x === "object") map[YC.normalizeCode(x.code)] = x.price; }
+    if (Array.isArray(data)) { for (const x of data) if (x && typeof x === "object") map[YC.normalizeCode(x.code)] = x; }
     else if (data && typeof data === "object") for (const [k, v] of Object.entries(data)) map[YC.normalizeCode(k)] = v;
-    let got = 0;
+    let gp = 0, gv = 0;
     for (const f of miss) {
       const v = map[f.code];
-      let n = null;
-      if (typeof v === "number") n = v; else { try { n = YC.toNumber(v); } catch (e) { n = null; } }
-      if (n != null && Number.isFinite(n) && n > 0) { f.price = n; f.priceAuto = true; got += 1; }
+      if (v == null) continue;
+      const o = typeof v === "object" ? v : { price: v };
+      if (f.price == null) { const n = posNum(o.price); if (n) { f.price = n; gp += 1; } }
+      if (f.benefit_value == null) {
+        const n = posNum(o.benefit_value);
+        if (n) { f.benefit_value = Math.trunc(n); f.valueRough = /目安/.test(YC.nfkc(o.value_basis)) || !/額面/.test(YC.nfkc(o.value_basis)); gv += 1; }
+      }
+      if (f.resale_value == null) { const n = posNum(o.resale_value); if (n) f.resale_value = Math.trunc(n); }
     }
     saveFind();
-    const left = miss.length - got;
-    findStatus(`株価を${got}件調べました（だいたいの値です）。${left ? `${left}件はわかりませんでした。カードの入力欄に、SBI証券で見た株価を入れてください。` : ""}`);
+    const left = missingRows().length;
+    findStatus(`株価 ${gp}件・優待の金額 ${gv}件を調べました（だいたいの値です）。${left ? `まだ${left}件に空欄があります。カードの入力欄に入れてください。` : ""}`);
   } catch (e) {
     if (e && e.code === "cancelled") findStatus("止めました。");
     else findStatus(findErrorText(e), true);
@@ -1127,26 +1143,29 @@ function renderFind() {
   const usable = (f) => f.benefit_value != null && f.price != null;
   for (const c of [...F.sel]) if (have.has(c) || !rows.some((x) => x.f.code === c && usable(x.f))) F.sel.delete(c);
   const when = F.at ? new Date(F.at) : null;
-  const miss = rows.filter((x) => x.f.price == null).length;
+  const miss = rows.filter((x) => !have.has(x.f.code) && !usable(x.f)).length;
   let html = `<h3 style="margin-top:22px">${F.y}年${F.m}月権利の銘柄（${rows.length}件）</h3>
-    <p class="small muted">${when ? `${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")} に調べた結果。` : ""}${F.web ? "" : "ネット検索が使えない状態で調べたため、情報が古い可能性が高いです。"}見込み利益は、このアプリの設定（SBIの料率など）で計算した目安です。株価は Claude が調べただいたいの値です。${hidden ? `「売買しない銘柄」に入れた${hidden}件は表示していません。` : ""}</p>
-    <div class="btns" style="margin:10px 0 12px"><button class="primary" type="button" id="b-find-add" data-act="find-add"${F.sel.size ? "" : " disabled"}>チェックした銘柄を登録（${F.sel.size}件）</button>${miss && S.sample && S.sampleState === "ok" ? `<button type="button" id="b-find-prices" data-act="find-prices"${F.busy ? " disabled" : ""}>株価がわからない${miss}件を調べる</button>` : ""}</div><div class="cards">`;
+    <p class="small muted">${when ? `${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")} に調べた結果。` : ""}${F.web ? "" : "ネット検索が使えない状態で調べたため、情報が古い可能性が高いです。"}見込み利益は、このアプリの設定（SBIの料率など）で計算した目安です。株価と「目安」の金額は Claude が調べただいたいの値です。${hidden ? `「売買しない銘柄」に入れた${hidden}件は表示していません。` : ""}</p>
+    <div class="btns" style="margin:10px 0 12px"><button class="primary" type="button" id="b-find-add" data-act="find-add"${F.sel.size ? "" : " disabled"}>チェックした銘柄を登録（${F.sel.size}件）</button>${miss && S.sample && S.sampleState === "ok" ? `<button type="button" id="b-find-fill" data-act="find-fill"${F.busy ? " disabled" : ""}>数字が空欄の${miss}件を調べる</button>` : ""}</div><div class="cards">`;
   for (const { f, q } of rows) {
     const reg = have.has(f.code), canCheck = !reg && usable(f);
     const tags = [];
     if (reg) tags.push(`<span class="tag">登録済み</span>`);
     if (f.long_term) tags.push(`<span class="tag warn">長期保有条件: ${esc(f.long_term)}</span>`);
-    if (f.benefit_value == null) tags.push(`<span class="tag warn">優待の金額がわからない（「内容を直して登録」で入れられます）</span>`);
     if (q && !q.ok) tags.push(`<span class="tag warn">${esc(q.reason)}</span>`);
-    const profit = q && q.net != null ? `<span class="profit${q.ok ? "" : " no"}">${yen(q.net)}<small>円 見込み</small></span>` : `<span class="profit no">${f.price == null ? "株価待ち" : "計算できません"}</span>`;
+    const waitFor = [f.benefit_value == null ? "優待の金額" : "", f.price == null ? "株価" : ""].filter(Boolean).join("と");
+    const profit = q && q.net != null ? `<span class="profit${q.ok ? "" : " no"}">${yen(q.net)}<small>円 見込み</small></span>`
+      : `<span class="profit no">${waitFor ? `${waitFor}が空欄` : "計算できません"}</span>`;
     const priceText = f.price == null ? "わからない" : `${yen(f.price)}円${f.priceUser ? "" : "（だいたい）"}`;
+    const numInput = (field, label, ph) => `<div><label for="fn-${field}-${esc(f.code)}">${label}</label><input id="fn-${field}-${esc(f.code)}" type="number" inputmode="decimal" min="1" step="any" data-find-num="${esc(f.code)}" data-field="${field}" placeholder="${ph}"></div>`;
+    const fixes = reg ? [] : [f.benefit_value == null ? numInput("benefit_value", "優待の金額（円）", "例: 2000") : "", f.price == null ? numInput("price", "株価（円）", "SBI証券で見た株価") : ""].filter(Boolean);
     html += `<article class="card"><div class="head"><label class="chk"><input type="checkbox" data-find="${esc(f.code)}"${F.sel.has(f.code) ? " checked" : ""}${canCheck ? "" : " disabled"}><span>${esc(f.code)} ${esc(f.name)}</span></label>${profit}</div>
       ${f.company ? `<p class="about">${esc(f.company)}</p>` : ""}
-      <div class="gift"><span class="gl">もらえるもの</span><strong>${esc(f.benefit || "（内容がわからない）")}</strong>${f.benefit_value != null ? `<span class="gv">約${yen(f.benefit_value)}円分</span>` : ""}</div>
+      <div class="gift"><span class="gl">もらえるもの</span><strong>${esc(f.benefit || "（内容がわからない）")}</strong>${f.benefit_value != null ? `<span class="gv">約${yen(f.benefit_value)}円分${f.valueRough && !f.valueUser ? "（目安）" : ""}</span>` : `<span class="gv">金額は空欄</span>`}${f.resale_value != null ? `<span class="gv">売ると約${yen(f.resale_value)}円</span>` : ""}</div>
       ${f.explain ? `<p class="explain">${esc(f.explain)}</p>` : ""}
       <div class="meta"><span><em>必要株数</em>${yen(f.shares)}株</span><span><em>株価</em>${priceText}</span>${q ? `<span><em>必要資金</em>${yen(q.capital)}円</span><span><em>権利付最終日</em>${esc(YC.shortDate(q.last))}</span>${q.entry ? `<span><em>クロス目安</em>${esc(YC.shortDate(q.entry))}（${esc(q.method)}）</span>` : ""}` : ""}
         <span><em>権利月</em>${esc(f.record_months.join("・"))}月${f.record_day === "末" ? "末" : esc(f.record_day) + "日"}</span></div>
-      ${f.price == null && !reg ? `<div class="pricefix"><label for="fp-${esc(f.code)}">株価（円）を入れると、見込み利益を計算して登録できるようになります</label><input id="fp-${esc(f.code)}" type="number" inputmode="decimal" min="1" step="any" data-find-price="${esc(f.code)}" placeholder="SBI証券で見た株価"></div>` : ""}
+      ${fixes.length ? `<div class="pricefix"><p class="small" style="margin:0 0 6px">空欄の数字を入れると、見込み利益を計算して登録できるようになります。</p><div class="form">${fixes.join("")}</div></div>` : ""}
       ${tags.length ? `<div class="btns" style="margin-top:6px">${tags.join("")}</div>` : ""}${f.note ? `<p class="small" style="margin:6px 0 0">${esc(f.note)}</p>` : ""}
       <div class="btns" style="margin-top:6px">${reg ? "" : `<button type="button" class="ghost" data-act="find-edit" data-code="${esc(f.code)}">内容を直して登録</button>`}${f.source ? `<a class="small" href="${esc(f.source)}" target="_blank" rel="noopener noreferrer">出典ページ</a>` : `<span class="small muted">出典なし（会社の優待ページで確認を）</span>`}</div></article>`;
   }
@@ -1154,11 +1173,13 @@ function renderFind() {
 }
 document.addEventListener("change", (e) => {
   const t = e.target;
-  if (t.dataset && t.dataset.findPrice != null) {
-    const f = F.rows.find((x) => x.code === t.dataset.findPrice);
-    let n = null;
-    try { n = YC.toNumber(t.value); } catch (err) { n = null; }
-    if (f && n != null && n > 0) { f.price = n; f.priceUser = true; saveFind(); renderFind(); }
+  if (t.dataset && t.dataset.findNum != null) {
+    const f = F.rows.find((x) => x.code === t.dataset.findNum), n = posNum(t.value);
+    if (f && n) {
+      if (t.dataset.field === "price") { f.price = n; f.priceUser = true; }
+      else if (t.dataset.field === "benefit_value") { f.benefit_value = Math.trunc(n); f.valueUser = true; f.valueRough = false; }
+      saveFind(); renderFind();
+    }
     return;
   }
   if (!t.dataset || !t.dataset.find) return;
@@ -1210,7 +1231,7 @@ document.addEventListener("click", (e) => {
   else if (act === "rates-today") { d.settings.rates_checked_on = YC.todayISO(); saveSettings(); toast("料率を確認した日を更新しました"); }
   else if (act === "reset-settings") confirmDialog("設定を初期値に戻しますか？", "戻す", () => { const keep = d.settings.capital_budget_yen; Object.assign(d.settings, appDefaults(), { capital_budget_yen: keep }); saveSettings(); });
   else if (act === "find-add") addFound(F.rows.filter((f) => F.sel.has(f.code)));
-  else if (act === "find-prices") runPrices();
+  else if (act === "find-fill") runFill();
   else if (act === "find-edit") { const f = F.rows.find((x) => x.code === b.dataset.code); if (f) itemDialog(itemFromFound(f)); }
   else if (act === "dl-plan") save(`plan_${S.result.today.replace(/-/g, "")}.csv`, planCSV(S.result));
 });
