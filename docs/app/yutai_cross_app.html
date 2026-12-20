@@ -671,7 +671,7 @@ const numOrNull = (fd, k) => YC.toNumber(val(fd, k));
 const foot = (label) => `<p class="err" role="alert"></p><div class="foot"><button value="cancel" formnovalidate>やめる</button><button class="primary" value="ok">${label}</button></div>`;
 
 function itemDialog(it) {
-  const s = D().settings, ippan = s.methods.filter((m) => !YC.isSeido(m));
+  const s = D().settings, ippan = s.methods.filter((m) => !YC.isSeido(m) && (m.enabled || (it && it.ippan_brokers && it.ippan_brokers.includes(m.id))));
   const x = it || { code: "", name: "", record_months: [], record_day: "末", shares: 100, price: null, benefit: "", benefit_value: null, resale_value: null, dividend: 0, taishaku: false, ippan_brokers: null, long_term: "", popularity: "", gyakuhibu_est: null, gyakuhibu_worst: null, crossed: false, memo: "", enabled: true };
   const allIppan = x.ippan_brokers == null;
   const v = (n) => (n == null ? "" : n);
