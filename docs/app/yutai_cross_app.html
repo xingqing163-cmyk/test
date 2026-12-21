@@ -163,7 +163,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 
     <section id="v-find" hidden>
       <h2>優待銘柄を探す</h2>
-      <p class="lead">権利月を選んで「探す」を押すと、Claude が ①ネットで優待銘柄の候補を集め、②別のページ（会社の公式IRを優先）で優待の内容をもう一度確かめます。確かめられた銘柄だけを、このアプリの計算で見込み利益をつけて並べます。気になる銘柄にチェックして登録すると、「候補」と「今日」に日程と手順が出ます。</p>
+      <p class="lead">権利月を選んで「探す」を押すと、Claude が ①ネットで優待銘柄の候補を集め、②各社の公式ホームページ（「株主優待」のページ）で優待の内容を確かめます。会社のHPで確かめられた銘柄だけを、このアプリの計算で見込み利益をつけて並べます。気になる銘柄にチェックして登録すると、「候補」と「今日」に日程と手順が出ます。</p>
       <div class="panel soft">
         <div class="form">
           <div><label for="q-month">権利月</label><select id="q-month"></select></div>
@@ -179,7 +179,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
         </div>
         <p class="small" id="find-status" role="status" aria-live="polite" style="margin:10px 0 0"></p>
       </div>
-      <p class="note">ここに出る銘柄・優待内容・株価は Claude がネットで調べたもので、2つのページで確かめていても、間違いや古い情報が混じることがあります。登録の前に「確かめたページ」か会社の優待ページを見てください。SBI証券で売れるか（在庫）は、クロスする日の手順①で確認します。探すたびに、あなたの Claude の利用枠を使います。</p>
+      <p class="note">ここに出る銘柄・優待内容・株価は Claude がネットで調べたもので、会社のHPで確かめていても、読み違いや古い情報が混じることがあります。登録の前に「会社の優待ページ」を開いて、内容と権利月を自分の目で見てください。SBI証券で売れるか（在庫）は、クロスする日の手順①で確認します。探すたびに、あなたの Claude の利用枠を使います。</p>
       <div id="find-body"></div>
     </section>
 
@@ -915,7 +915,7 @@ const FIND_KINDS = {
   cash: "QUOカード・ギフトカード・お米券・カタログギフトなど、金券や換金しやすい優待の銘柄",
 };
 const F = { rows: [], tried: [], y: 0, m: 0, kind: "popular", at: 0, web: false, busy: false, ctl: null, sel: new Set(), tick: null, monthsKey: "" };
-const FIND_KEY = "yc-find-v2"; // 優待を別ページで確かめた結果だけを残す（前の形式は読まない）
+const FIND_KEY = "yc-find-v3"; // 会社のHPで優待を確かめた結果だけを残す（前の形式は読まない）
 try {
   const saved = JSON.parse(localStorage.getItem(FIND_KEY) || "null");
   if (saved && Array.isArray(saved.rows) && saved.m) Object.assign(F, { y: saved.y, m: saved.m, kind: saved.kind || "popular", at: saved.at || 0, web: !!saved.web,
@@ -953,6 +953,31 @@ function codeOf(v) {
   return mc ? mc[1] : "";
 }
 function httpsOnly(v) { const t = String(v || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(t) ? t.slice(0, 500) : ""; } // 保存済みの結果を読むときにも使うので function で書く
+// URL のドメイン（例: https://ir.example.co.jp/yutai → example.co.jp）
+function siteOf(u) {
+  let h = "";
+  try { h = new URL(String(u || "")).hostname.toLowerCase(); } catch (e) { return ""; }
+  const p = h.split(".").filter(Boolean);
+  if (p.length < 2) return "";
+  const n = p.length >= 3 && p[p.length - 1] === "jp" && /^(co|or|ne|ac|go|ed|gr|lg|ad)$/.test(p[p.length - 2]) ? 3 : 2;
+  return p.slice(-n).join(".");
+}
+// 会社のHPとは認めないサイト（優待の情報サイト・証券会社・ニュース・ブログなど）
+const NOT_COMPANY = new Set(["minkabu.jp", "kabutan.jp", "nikkei.com", "yahoo.co.jp", "yahoo.com", "kabuyutai.com", "irbank.net", "traders.co.jp",
+  "sbisec.co.jp", "rakuten-sec.co.jp", "monex.co.jp", "matsui.co.jp", "nomura.co.jp", "smbcnikko.co.jp", "daiwa.jp", "kabu.com", "gmo-click.com",
+  "okasan-online.co.jp", "sbineotrade.jp", "jpx.co.jp", "kabumap.com", "toyokeizai.net", "diamond.jp", "zai.diamond.jp", "wikipedia.org",
+  "ameblo.jp", "hatenablog.com", "hatenablog.jp", "hatena.ne.jp", "note.com", "x.com", "twitter.com", "youtube.com", "livedoor.jp", "fc2.com",
+  "goo.ne.jp", "excite.co.jp", "kabu-yutai.com", "96ut.com", "yutai-sakiyomi.com", "kabuline.com", "kabu.jp", "moneypost.jp", "allabout.co.jp",
+  "kabukiso.com", "smd-am.co.jp", "money-forward.com", "moneyforward.com", "google.com", "bing.com"]);
+const companySite = (u) => { const d = siteOf(u); return d && !NOT_COMPANY.has(d) ? d : ""; };
+// 確かめたページが、その会社のHP（または会社が出したIR資料の置き場所）にあるか
+function onCompanySite(f, sites) {
+  const d = siteOf(f.check_source);
+  if (!d || NOT_COMPANY.has(d)) return false;
+  if (d === "eir-parts.net") return f.check_source.includes(`/${f.code}/`); // 会社ごとのIR資料置き場（URLに証券コードが入る）
+  if (d === "tdnet.info" || d === "xj-storage.jp") return true; // 適時開示・IR資料のPDF
+  return sites.has(d);
+}
 function checkFound(x, month) {
   if (!x || typeof x !== "object") return { f: null, why: "形が読めない" };
   const code = codeOf(x.code != null ? x.code : x["証券コード"] != null ? x["証券コード"] : x["コード"]);
@@ -973,14 +998,14 @@ function checkFound(x, month) {
     resale_value: num(x.resale_value) == null ? null : Math.trunc(num(x.resale_value)),
     valueRough: x.valueRough === true || /目安/.test(YC.nfkc(x.value_basis)), valueUser: x.valueUser === true,
     company: str(x.company, 40), explain: str(x.explain, 160),
-    verified: x.verified === true, check_source: httpsOnly(x.check_source),
+    verified: x.verified === true, check_source: httpsOnly(x.check_source), official_site: httpsOnly(x.official_site),
     source: httpsOnly(src) } };
 }
 function itemFromFound(f) {
   return { code: f.code, name: f.name, record_months: f.record_months.slice(), record_day: f.record_day, shares: f.shares, price: f.price,
     benefit: f.benefit, benefit_value: f.benefit_value, resale_value: f.resale_value == null ? null : f.resale_value, dividend: f.dividend, taishaku: false, ippan_brokers: null,
     long_term: f.long_term, popularity: "", gyakuhibu_est: null, gyakuhibu_worst: null, crossed: false, enabled: true, notes: [],
-    memo: `「探す」で登録（内容は要確認）${f.explain ? "　" + f.explain : ""}${f.check_source ? "　確認したページ: " + f.check_source : f.source ? "　出典: " + f.source : ""}` };
+    memo: `「探す」で登録（内容は要確認）${f.explain ? "　" + f.explain : ""}${f.check_source ? "　会社の優待ページ: " + f.check_source : f.source ? "　出典: " + f.source : ""}` };
 }
 function estimateFound(f) {
   if (f.price == null || f.benefit_value == null) return null;
@@ -996,18 +1021,18 @@ function estimateFound(f) {
 }
 function findPrompt(y, m, kind, skip) {
   return `日本株の株主優待について、ネットで最新の情報を確認してから答えてください。
-${y}年${m}月に権利確定日（権利日）がある株主優待銘柄の中から、${FIND_KINDS[kind] || FIND_KINDS.popular}を12〜15件挙げてください。このあと別のページで1件ずつ確かめるので、ここでは候補を広めに挙げてください。
+${y}年${m}月に権利確定日（権利日）がある株主優待銘柄の中から、${FIND_KINDS[kind] || FIND_KINDS.popular}を12〜15件挙げてください。このあと各社の公式ホームページで1件ずつ確かめるので、ここでは候補を広めに挙げてください。
 
 守ること:
 - 少なくとも12件は挙げる。1件ずつ深く調べすぎず、会社のIRページや株主優待の情報サイトで手早く確認する。
 - 優待の廃止・休止・内容変更（改悪）が発表されている銘柄は外す。
-- 見たページのURLを source に入れる。
+- 見たページのURLを source に、会社の公式ホームページのURLを official_site に入れる。
 - 優待の内容は推測で埋めない。確認しきれない値は null にする（その銘柄自体は一覧に入れてよい）。
 - 優待の金額は、金券なら額面。額面のない物（自社製品・乗車券・割引券など）は、市販価格やネットの相場から見た目安の金額を入れる（value_basis を "目安" にする）。金額はできるだけ数字で入れる。
 - 株価はだいたいの値でよいので、できるだけ入れる（優待サイトの「最低投資金額」÷株数でもよい）。null は本当にわからないときだけ。${skip.length ? `\n- 次の証券コードはすでに一覧にあるので外す: ${skip.join(", ")}` : ""}
 
 返事は次の形のJSON配列だけにしてください（前後の説明は不要）:
-[{"code":"証券コード4桁","name":"会社名","record_months":[権利確定月の数字。年2回なら両方],"record_day":"末 または 日付の数字","shares":優待をもらえる最低株数,"company":"どんな会社か（15字くらい。例: 全国の回転寿司チェーン）","benefit":"その株数でもらえる優待の内容","explain":"優待の解説（60字くらい。何に使えるか、使える店や地域の制限、換金しやすさ）","benefit_value":優待の金額（円の数字。額面がなければ目安）,"value_basis":"額面 または 目安","resale_value":金券ショップやフリマで売った場合の目安（円の数字・わかれば）,"long_term":"長期保有の条件（なければ空文字）","price":最近の株価（円の数字・だいたいでよい）,"min_investment":優待をもらうための最低投資金額（円の数字・わかれば）,"dividend":その権利月の1株あたり配当予想（円の数字）,"source":"確認したページのURL","note":"クロスするときの注意（20字くらい。なければ空文字）"}]`;
+[{"code":"証券コード4桁","name":"会社名","record_months":[権利確定月の数字。年2回なら両方],"record_day":"末 または 日付の数字","shares":優待をもらえる最低株数,"company":"どんな会社か（15字くらい。例: 全国の回転寿司チェーン）","benefit":"その株数でもらえる優待の内容","explain":"優待の解説（60字くらい。何に使えるか、使える店や地域の制限、換金しやすさ）","benefit_value":優待の金額（円の数字。額面がなければ目安）,"value_basis":"額面 または 目安","resale_value":金券ショップやフリマで売った場合の目安（円の数字・わかれば）,"long_term":"長期保有の条件（なければ空文字）","price":最近の株価（円の数字・だいたいでよい）,"min_investment":優待をもらうための最低投資金額（円の数字・わかれば）,"dividend":その権利月の1株あたり配当予想（円の数字）,"official_site":"会社の公式ホームページのURL","source":"確認したページのURL","note":"クロスするときの注意（20字くらい。なければ空文字）"}]`;
 }
 function findStatus(text, warn) {
   const el = $("#find-status");
@@ -1029,24 +1054,29 @@ function findErrorText(e) {
 const listOfAnswer = (data) => (Array.isArray(data) ? data : data && typeof data === "object" ? (Object.values(data).find(Array.isArray) || (data.code != null ? [data] : [])) : []);
 const yes = (v) => v === true || v === "true" || v === "はい";
 function verifyPrompt(y, m, rows) {
-  return `次の日本株の株主優待について、${y}年${m}月の権利で受け取れる内容をネットで確かめてください。
-一覧を作ったときに見たページ（下に書いたURL）とは別のページで確かめてください。会社の公式IRの「株主優待」ページを最優先し、見つからなければ別の株主優待の情報サイトを使ってください。
+  return `次の日本株について、各社の公式ホームページで、${y}年${m}月の権利でもらえる株主優待を確かめてください。
+
+調べ方:
+- 1社ずつ、その会社の公式ホームページにある「株主優待」のページ（「IR」「株主・投資家の皆様へ」の中にあることが多い）を探して読む。「site:会社のドメイン 株主優待」や「会社名 株主優待 IR」で検索するとよい。
+- 公式ホームページの中に見つからなければ、その会社が出したIR資料（TDnetの適時開示・決算短信・株主通信などのPDF）でもよい。
+- 株主優待の情報サイト、証券会社のページ、ニュース、ブログ、まとめサイトは使わない。それしか見つからない銘柄は confirmed を false にする。
 
 確かめること:
 - 何がもらえるか（優待の内容）、もらえる最低株数、権利月・権利日、長期保有の条件
-- 優待の廃止・休止・内容変更が発表されていないか
+- 優待の廃止・休止・内容変更が発表されていないか（「お知らせ」「ニュースリリース」も見る）
 - 優待の金額（金券は額面。額面がなければ市販価格や相場からの目安）と、売った場合の目安
 - 直近の株価（だいたいでよい）
 
-ページで優待の内容を確かめられなかった銘柄は confirmed を false にしてください。推測で埋めないこと。confirmed を true にするときは、確かめたページのURLを source に必ず入れてください。
+公式のページで優待の内容を確かめられなかった銘柄は confirmed を false にしてください。推測で埋めないこと。
+confirmed を true にするときは、優待の内容を確かめた公式ページのURLを source に、会社の公式ホームページ（トップ）のURLを official_site に必ず入れてください。
 
-${rows.map((f) => `${f.code} ${f.name}／一覧での優待: ${f.benefit || "不明"}／一覧で見たURL: ${f.source || "なし"}`).join("\n")}
+${rows.map((f) => `${f.code} ${f.name}／一覧での優待: ${f.benefit || "不明"}／公式ホームページ: ${f.official_site || "不明（探してください）"}`).join("\n")}
 
 返事は次の形のJSON配列だけにしてください（前後の説明は不要）:
-[{"code":"1234","confirmed":true,"abolished":false,"benefit":"もらえるものの内容","shares":100,"record_months":[3,9],"record_day":"末","long_term":"","benefit_value":2000,"value_basis":"額面 または 目安","resale_value":1800,"price":1500,"company":"どんな会社か（15字くらい）","explain":"優待の解説（60字くらい。何に使えるか、使える店や地域の制限、換金しやすさ）","source":"確かめたページのURL"}]`;
+[{"code":"1234","confirmed":true,"abolished":false,"official_site":"https://www.example.co.jp/","source":"https://www.example.co.jp/ir/stock/yutai.html","benefit":"もらえるものの内容","shares":100,"record_months":[3,9],"record_day":"末","long_term":"","benefit_value":2000,"value_basis":"額面 または 目安","resale_value":1800,"price":1500,"company":"どんな会社か（15字くらい）","explain":"優待の解説（60字くらい。何に使えるか、使える店や地域の制限、換金しやすさ）"}]`;
 }
 function mergeVerified(f, v) {
-  const out = Object.assign({}, f, { verified: true, check_source: v.source || "" });
+  const out = Object.assign({}, f, { verified: true, check_source: v.source || "", official_site: companySite(httpsOnly(v.official_site)) ? v.official_site : companySite(f.official_site) ? f.official_site : "" });
   for (const k of ["name", "company", "benefit", "explain", "shares", "record_months", "record_day", "benefit_value", "value_basis", "resale_value", "price", "min_investment", "dividend"]) {
     if (v[k] != null && v[k] !== "") out[k] = v[k];
   }
@@ -1054,13 +1084,13 @@ function mergeVerified(f, v) {
   if (v.value_basis != null) delete out.valueRough;
   return out;
 }
-// ② 候補の優待を、別のページで Claude にもう一度確かめてもらう（4件ずつ、同時に2つまで）
+// ② 候補の優待を、各社の公式HPで Claude に確かめてもらう（3件ずつ、同時に2つまで）
 async function verifyRows(cands, y, m, drop) {
   const batches = [];
-  for (let i = 0; i < cands.length; i += 4) batches.push(cands.slice(i, i + 4));
+  for (let i = 0; i < cands.length; i += 3) batches.push(cands.slice(i, i + 3));
   const signal = F.ctl.signal, ok = new Map();
   let done = 0, okCalls = 0, firstErr = null, next = 0;
-  const label = () => `② 優待を別のページで確かめています… ${done}/${cands.length}件済み`;
+  const label = () => `② 各社のHPで優待を確かめています… ${done}/${cands.length}件済み`;
   busyLabel(label(), "");
   const ask = async (b) => {
     const opts = { signal };
@@ -1086,7 +1116,10 @@ async function verifyRows(cands, y, m, drop) {
         const r = checkFound(mergeVerified(f, v), m);
         if (!r.f) { drop(r.why === `${m}月権利ではない` ? `${m}月権利ではなかった` : r.why); continue; }
         if (!r.f.benefit || /不明|わからない|未定|要確認/.test(r.f.benefit)) { drop("優待の内容が不明"); continue; }
-        if (!r.f.check_source) { drop("確かめたページのURLがない"); continue; }
+        const sites = new Set([companySite(f.official_site), companySite(httpsOnly(v.official_site))].filter(Boolean));
+        if (!r.f.check_source) { drop("会社の優待ページのURLがない"); continue; }
+        if (!sites.size) { drop("会社のHPがわからない"); continue; }
+        if (!onCompanySite(r.f, sites)) { drop("会社のHP以外のページでしか確かめられなかった"); continue; }
         ok.set(f.code, r.f);
       }
     } catch (e) {
@@ -1108,7 +1141,7 @@ async function runFind(more) {
   const same = F.y === y && F.m === m && F.kind === kind;
   const ex = new Set(D().settings.exclude_codes);
   const skip = more && same ? [...new Set(F.rows.map((r) => r.code).concat(F.tried))].filter((c) => !ex.has(c)) : [];
-  busyStart("① 候補を集めています…", "件見つかりました", "全部で2〜4分かかることがあります（①候補を集める → ②優待を別のページで確かめる）");
+  busyStart("① 候補を集めています…", "件見つかりました", "全部で3〜5分かかることがあります（①候補を集める → ②各社のHPで優待を確かめる）");
   try {
     const opts = { signal: F.ctl.signal, onText: ({ text }) => { F.found = (text.match(/"code"/g) || []).length; } };
     if (S.sampleSearch) opts.webSearch = true;
@@ -1131,7 +1164,7 @@ async function runFind(more) {
     saveFind();
     const dropped = Object.entries(why).map(([k, v]) => `${k} ${v}件`).join("・");
     const total = F.rows.filter((f) => !ex.has(f.code)).length;
-    findStatus(`候補 ${arr.length}件のうち、優待を別のページで確かめられた ${checked.length}件を${more && same ? "追加" : "表示"}しました。${dropped ? `（載せなかったもの: ${dropped}）` : ""}`
+    findStatus(`候補 ${arr.length}件のうち、会社のHPで優待を確かめられた ${checked.length}件を${more && same ? "追加" : "表示"}しました。${dropped ? `（載せなかったもの: ${dropped}）` : ""}`
       + (!total ? " 探し方や権利月を変えてみてください。" : total < 6 ? " 少ないときは「さらに探す」で追加できます。" : " チェックして登録してください。"));
   } catch (e) {
     if (e && e.code === "cancelled") findStatus("止めました。");
@@ -1235,7 +1268,7 @@ function renderFind() {
     const reg = have.has(f.code), canCheck = !reg && usable(f);
     const tags = [];
     if (reg) tags.push(`<span class="tag">登録済み</span>`);
-    tags.push(`<span class="tag">${F.web ? "優待を別のページで確認済み" : "ネット検索なしで確認（要確認）"}</span>`);
+    tags.push(`<span class="tag">${F.web ? "会社のHPで確認済み" : "ネット検索なしで確認（要確認）"}</span>`);
     if (f.long_term) tags.push(`<span class="tag warn">長期保有条件: ${esc(f.long_term)}</span>`);
     if (q && !q.ok) tags.push(`<span class="tag warn">${esc(q.reason)}</span>`);
     const waitFor = [f.benefit_value == null ? "優待の金額" : "", f.price == null ? "株価" : ""].filter(Boolean).join("と");
@@ -1252,7 +1285,7 @@ function renderFind() {
         <span><em>権利月</em>${esc(f.record_months.join("・"))}月${f.record_day === "末" ? "末" : esc(f.record_day) + "日"}</span></div>
       ${fixes.length ? `<div class="pricefix"><p class="small" style="margin:0 0 6px">空欄の数字を入れると、見込み利益を計算して登録できるようになります。</p><div class="form">${fixes.join("")}</div></div>` : ""}
       ${tags.length ? `<div class="btns" style="margin-top:6px">${tags.join("")}</div>` : ""}${f.note ? `<p class="small" style="margin:6px 0 0">${esc(f.note)}</p>` : ""}
-      <div class="btns" style="margin-top:6px">${reg ? "" : `<button type="button" class="ghost" data-act="find-edit" data-code="${esc(f.code)}">内容を直して登録</button>`}${f.check_source ? `<a class="small" href="${esc(f.check_source)}" target="_blank" rel="noopener noreferrer">確かめたページ</a>` : ""}${f.source && f.source !== f.check_source ? `<a class="small" href="${esc(f.source)}" target="_blank" rel="noopener noreferrer">最初に見たページ</a>` : ""}${!f.check_source && !f.source ? `<span class="small muted">ページのURLなし（会社の優待ページで確認を）</span>` : ""}</div></article>`;
+      <div class="btns" style="margin-top:6px">${reg ? "" : `<button type="button" class="ghost" data-act="find-edit" data-code="${esc(f.code)}">内容を直して登録</button>`}${f.check_source ? `<a class="small" href="${esc(f.check_source)}" target="_blank" rel="noopener noreferrer">会社の優待ページ</a>` : ""}${f.official_site ? `<a class="small" href="${esc(f.official_site)}" target="_blank" rel="noopener noreferrer">会社のHP</a>` : ""}</div></article>`;
   }
   el.innerHTML = html + `</div>`;
 }
